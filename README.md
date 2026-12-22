@@ -1,0 +1,48 @@
+# OpsPilot
+
+A local-first infrastructure operations lab built with React, TypeScript, FastAPI and SQLite. The first milestone demonstrates an incident workflow, durable audit events, and deterministic runbook guidance using synthetic telemetry.
+
+**Development status:** v0.1 foundation. No production access, authentication, real monitoring agents, model APIs, or remediation execution. Do not expose this unauthenticated lab on a public interface.
+
+## Quickstart (Windows PowerShell)
+Requires Python 3.12 and Node.js 22 or newer.
+From the repository root:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+cd frontend
+npm ci
+npm run build
+cd ..
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. API documentation: http://127.0.0.1:8000/docs.
+The UI can acknowledge and resolve a seeded incident; the operations only update SQLite records. Host health remains synthetic and independent of incident status. Audit records persist between restarts. To reset the demo, stop the server and remove the demo SQLite database in backend/data (or your custom OPSPILOT_DB path, only if disposable).
+
+For hot reload, run the backend with --reload and in a second terminal run npm run dev from frontend (Vite proxies API calls to port 8000).
+
+## Tests
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+cd frontend
+npm test
+npm run build
+```
+
+## Container
+```sh
+docker build -t opspilot:local .
+docker run --rm -p 127.0.0.1:8000:8000 -v opspilot-data:/app/data opspilot:local
+```
+Docker is optional for this milestone. The workflow includes a container build and HTTP smoke test.
+
+## CI
+.github/workflows/ci.yml checks Python syntax, backend API behavior, frontend unit tests, TypeScript and production bundling. A dependent job builds the container and checks its HTTP endpoints. Runs on pull requests, pushes to main, and manual dispatch. The workflow is prepared but must be run on GitHub to verify hosted execution. No deployment or secret-dependent tasks are configured yet.
+
+## Roadmap
+See docs/ROADMAP.md. The production deployment milestone is blocked on authentication, authorization, secure configuration, and user approval for cloud resources and cost.
+
+## Development disclosure
+Initial implementation was AI-assisted; review the code, run the tests and understand changes before presenting them as personal engineering experience.
