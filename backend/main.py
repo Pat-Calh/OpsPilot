@@ -1,4 +1,5 @@
 """OpsPilot's synthetic lab API. No external infrastructure is accessed."""
+import mimetypes
 import os
 import sqlite3
 from pathlib import Path
@@ -83,6 +84,8 @@ def create_app(db_path=None):
 
     static_dir = Path(__file__).resolve().parent.parent / "frontend" / "dist"
     if static_dir.exists():
+        # Windows registry entries can map .js to text/plain, blocking ES modules.
+        mimetypes.add_type("text/javascript", ".js")
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
     return app
 

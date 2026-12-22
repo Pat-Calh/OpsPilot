@@ -1,5 +1,7 @@
+import mimetypes
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from fastapi.testclient import TestClient
 from backend.main import create_app
@@ -17,6 +19,18 @@ class ApiTest(unittest.TestCase):
 
     def test_health(self):
         self.assertEqual(self.client.get("/api/health").json()["mode"], "synthetic")
+
+    def test_js_module_with_windows_plain_text_mapping(self):
+        root = self.path.parent
+        dist = root / "frontend" / "dist"
+        dist.mkdir(parents=True)
+        (dist / "app.js").write_text("export default 1", encoding="utf-8")
+        with patch("backend.main.__file__", str(root / "backend" / "main.py")), \
+             patch.dict(mimetypes.types_map, {".js": "text/plain"}), \
+             TestClient(create_app(self.path)) as client:
+            response = client.get("/app.js")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["content-type"].split(";")[0], "text/javascript")
 
     def test_dashboard(self):
         data = self.client.get("/api/dashboard").json()

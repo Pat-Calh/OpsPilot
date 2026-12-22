@@ -18,6 +18,8 @@ cd ..
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
+If the Python launcher lacks 3.12 and uv is installed, replace the first command with `uv venv --python 3.12 --seed .venv`. Use `npm.cmd` if PowerShell blocks npm.ps1.
+
 Open http://127.0.0.1:8000. API documentation: http://127.0.0.1:8000/docs.
 The UI can acknowledge and resolve a seeded incident; the operations only update SQLite records. Host health remains synthetic and independent of incident status. Audit records persist between restarts. To reset the demo, stop the server and remove the demo SQLite database in backend/data (or your custom OPSPILOT_DB path, only if disposable).
 
@@ -42,6 +44,8 @@ Docker is optional for this milestone. The workflow includes a container build a
 .github/workflows/ci.yml checks Python syntax, backend API behavior, frontend unit tests, TypeScript and production bundling. A dependent job builds the container and checks its HTTP endpoints. Runs on pull requests, pushes to main, and manual dispatch. The workflow is prepared but must be run on GitHub to verify hosted execution. No deployment or secret-dependent tasks are configured yet.
 
 ## Roadmap
+Read the [architecture decision and review notes](docs/ENGINEERING.md) for the incident transaction, Windows checks and contribution workflow.
+
 See docs/ROADMAP.md. The production deployment milestone is blocked on authentication, authorization, secure configuration, and user approval for cloud resources and cost.
 
 ## Development disclosure
