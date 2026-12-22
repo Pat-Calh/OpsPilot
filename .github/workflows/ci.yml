@@ -44,8 +44,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t opspilot:ci .
       - name: Smoke test container
+        shell: bash
         run: |
           docker run -d --name opspilot-ci -p 127.0.0.1:8000:8000 opspilot:ci
           trap 'docker logs opspilot-ci; docker rm -f opspilot-ci' EXIT
-          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/api/health
-          curl --fail http://127.0.0.1:8000/
+          # Docker can reset connections while Uvicorn is still starting.
+          base=http://127.0.0.1:8000
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 \
+            --retry-max-time 40 "$base/api/health" -o "$RUNNER_TEMP/health.json"
+          jq -e '.status == "ok" and .mode == "synthetic"' "$RUNNER_TEMP/health.json"
+          curl -fsS --max-time 5 "$base/" -o "$RUNNER_TEMP/index.html"
+          grep -F 'id="root"' "$RUNNER_TEMP/index.html"
+          asset=$(grep -oE '/assets/[[:alnum:]_-]+\.js' "$RUNNER_TEMP/index.html")
+          curl -fsS --max-time 5 "$base$asset" -o /dev/null -w '%{content_type}\n' \
+            | grep -Ei '^(text|application)/javascript(;|$)'
