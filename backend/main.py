@@ -1,14 +1,14 @@
 """OpsPilot's synthetic lab API. No external infrastructure is accessed."""
 import mimetypes
 import os
-import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager
 from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from .storage import connect, migrate
 
 DEFAULT_DB = Path(__file__).parent / "data" / "opspilot.sqlite3"
 HOSTS = [
@@ -30,19 +30,9 @@ def now():
 def create_app(db_path=None):
     db = Path(db_path or os.getenv("OPSPILOT_DB", str(DEFAULT_DB)))
 
-    @contextmanager
-    def connect():
-        db.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(db)
-        connection.row_factory = sqlite3.Row
-        try:
-            with connection:
-                yield connection
-        finally:
-            connection.close()
-
     def initialize():
-        with connect() as c:
+        with connect(db, write=True) as c:
+            migrate(c, "synthetic")
             c.execute("CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, title TEXT, host TEXT, severity TEXT, status TEXT, created_at TEXT)")
             c.execute("CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER, action TEXT, created_at TEXT)")
             c.execute("INSERT OR IGNORE INTO incidents VALUES (1, ?, ?, ?, ?, ?)", ("Database connection pressure", "db-server-01", "high", "open", now()))
@@ -60,7 +50,7 @@ def create_app(db_path=None):
 
     @app.get("/api/dashboard")
     def dashboard():
-        with connect() as c:
+        with connect(db) as c:
             incidents = [dict(row) for row in c.execute("SELECT * FROM incidents ORDER BY id")]
             audit = [dict(row) for row in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 30")]
         return {"mode": "synthetic", "hosts": HOSTS, "incidents": incidents, "audit": audit, "runbook": RUNBOOK}
@@ -70,8 +60,7 @@ def create_app(db_path=None):
 
     @app.post("/api/incidents/{incident_id}/transition")
     def transition(incident_id: int, body: Transition):
-        with connect() as c:
-            c.execute("BEGIN IMMEDIATE")
+        with connect(db, write=True) as c:
             row = c.execute("SELECT * FROM incidents WHERE id=?", (incident_id,)).fetchone()
             if row is None:
                 raise HTTPException(404, "Incident not found")
@@ -81,6 +70,10 @@ def create_app(db_path=None):
             c.execute("UPDATE incidents SET status=? WHERE id=?", (target, incident_id))
             c.execute("INSERT INTO audit (incident_id, action, created_at) VALUES (?, ?, ?)", (incident_id, body.action, now()))
             return {"id": incident_id, "status": target}
+
+    @app.post("/api/v1/telemetry", include_in_schema=False)
+    def disabled():
+        raise HTTPException(404)
 
     static_dir = Path(__file__).resolve().parent.parent / "frontend" / "dist"
     if static_dir.exists():
