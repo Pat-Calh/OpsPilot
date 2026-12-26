@@ -19,6 +19,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .storage import connect, migrate
+from .incidents import (Reading, apply_rule, snapshot, transition,
+                        IncidentConflict, IncidentMissing)
 
 SECOND = 1_000_000
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -60,7 +62,7 @@ def unique_fields(pairs):
     return obj
 
 
-async def read_sample(request):
+async def read_json(request):
     if (request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json"
             or "content-encoding" in request.headers):
         raise HTTPException(415)
@@ -70,8 +72,14 @@ async def read_sample(request):
             raise HTTPException(413)
         data.extend(chunk)
     try:
-        obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
-        sample = Sample.model_validate(obj)
+        return json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (ValueError, OverflowError, RecursionError):
+        raise HTTPException(422, "Invalid JSON") from None
+
+
+async def read_sample(request):
+    try:
+        sample = Sample.model_validate(await read_json(request))
         return sample, sample.observed
     except (ValueError, OverflowError, RecursionError):
         raise HTTPException(422, "Invalid sample") from None
@@ -96,6 +104,7 @@ def record(path, sample, observed, clock):
             raise HTTPException(422, "Invalid observation time")
         db.execute("INSERT INTO samples(host,id,observed,cpu,memory,disk,received) VALUES(?,?,?,?,?,?,?)",
                    key + values + (now,))
+        apply_rule(db, sample.host_id, Reading(observed, sample.cpu_pct), last[0] if last else None, now)
         db.execute("INSERT OR REPLACE INTO watermark VALUES(?,?)", (sample.host_id, observed))
         return 201, now
 
@@ -163,6 +172,55 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
     async def health():
         return {"status": "ok", "mode": "lab"}
 
+    def local_operator(request):
+        # User authentication is a future milestone; these are VM-local controls.
+        if not request.client or request.client.host != "127.0.0.1":
+            raise HTTPException(403)
+        if request.headers.get("host") != "127.0.0.1:8010":
+            raise HTTPException(403)
+        if request.headers.get("origin") not in (None, "http://127.0.0.1:8010"):
+            raise HTTPException(403)
+
+    def storage_error(exc):
+        if (getattr(exc, "sqlite_errorcode", 0) & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            return HTTPException(503, "Storage busy")
+        LOG.error('{"event":"storage_failed"}')
+        return HTTPException(500, "Storage operation failed")
+
+    @app.get("/api/incidents")
+    def incidents(request: Request):
+        local_operator(request)
+        try:
+            with connect(path) as db:
+                db.execute("BEGIN")
+                return snapshot(db, host, clock())
+        except sqlite3.Error as exc:
+            raise storage_error(exc) from None
+
+    @app.post("/api/incidents/{incident_id}/transition")
+    async def change_incident(incident_id: str, request: Request):
+        local_operator(request)
+        if not re.fullmatch(r"[1-9][0-9]{0,18}", incident_id) or int(incident_id) > 2**63 - 1:
+            raise HTTPException(422, "Invalid incident ID")
+        incident_id = int(incident_id)
+        body = await read_json(request)
+        if (not isinstance(body, dict) or set(body) != {"action"}
+                or body["action"] not in ("acknowledge", "resolve")):
+            raise HTTPException(422, "Invalid action")
+
+        def commit_transition():
+            with connect(path, write=True) as db:
+                return transition(db, host, incident_id, body["action"], clock())
+
+        try:
+            return await asyncio.to_thread(commit_transition)
+        except IncidentMissing:
+            raise HTTPException(404, "Incident not found") from None
+        except IncidentConflict:
+            raise HTTPException(409, "Action requires valid incident state and fresh recovery") from None
+        except sqlite3.Error as exc:
+            raise storage_error(exc) from None
+
     @app.post("/api/v1/telemetry")
     async def ingest(request: Request):
         start = timer()
@@ -183,11 +241,10 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
         except HTTPException as exc:
             status = exc.status_code
             raise
-        except sqlite3.OperationalError as exc:
-            if getattr(exc, "sqlite_errorcode", None) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
-                raise
-            status = 503
-            raise HTTPException(503, "Storage busy") from None
+        except sqlite3.Error as exc:
+            error = storage_error(exc)
+            status = error.status_code
+            raise error from None
         finally:
             outcome = {201: "accepted", 200: "duplicate"}.get(status, "rejected")
             elapsed = round((timer() - start) * 1000, 3)
@@ -216,3 +273,4 @@ if __name__ == "__main__":
     lab = create_lab(os.environ["OPSPILOT_LAB_DB"], os.environ["OPSPILOT_HOST"],
                      read_secret(os.environ["OPSPILOT_SECRET_FILE"]))
     uvicorn.run(lab, host="127.0.0.1", port=8010, proxy_headers=False, access_log=False)
+

@@ -8,6 +8,7 @@ def connect(path, *, write=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=0.5)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
     try:
         with db:
             if write:
@@ -34,8 +35,34 @@ def migrate(db, mode, host=None):
             db.execute("CREATE INDEX samples_time ON samples(host, observed)")
             db.execute("CREATE TABLE watermark (host TEXT PRIMARY KEY, observed INTEGER NOT NULL)")
         db.execute("PRAGMA user_version=1")
-    elif version != 1 or "identity" not in tables:
+        version = 1
+    elif version not in (1, 2) or "identity" not in tables:
         raise RuntimeError("Unsupported database version")
     rows = db.execute("SELECT mode, host FROM identity").fetchall()
     if len(rows) != 1 or tuple(rows[0]) != (mode, host):
         raise RuntimeError("Database mode or enrollment mismatch")
+
+
+    if mode == "synthetic":
+        if version != 1:
+            raise RuntimeError("Unsupported synthetic database version")
+        return
+    if mode != "lab":
+        raise RuntimeError("Unsupported database mode")
+    if version == 1:
+        # Previous v0.2 samples remain available, but do not replay history
+        # into incidents. Rule evaluation begins at the next accepted sample.
+        db.execute("""CREATE TABLE rule_state (
+            host TEXT PRIMARY KEY, high TEXT NOT NULL, low TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, host TEXT NOT NULL, rule TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('open','acknowledged','resolved')),
+            created INTEGER NOT NULL, opening TEXT NOT NULL,
+            recovered_at INTEGER, recovery TEXT, resolved_at INTEGER)""")
+        db.execute("""CREATE UNIQUE INDEX one_active_incident ON incidents(host,rule)
+            WHERE status != 'resolved'""")
+        db.execute("""CREATE TABLE audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER NOT NULL REFERENCES incidents(id),
+            action TEXT NOT NULL, created INTEGER NOT NULL, details TEXT NOT NULL)""")
+        db.execute("PRAGMA user_version=2")

@@ -50,10 +50,13 @@ Run the standard tests with generated fixtures. The POSIX permission test runs i
 
 The second v0.2 increment adds the separately packaged [read-only collector](collector/README.md). Its generated-fixture tests cover cadence, retry deadlines, credential handling and a lost receipt after SQLite commits. No VM exercise, real telemetry or deployment has been performed. The collector is not part of the default Docker image or synthetic server.
 
+The third v0.2 increment adds the deterministic [CPU incident engine](docs/INCIDENTS-v0.2.md). Its lab-only incident API exposes threshold evidence and manual acknowledgment/resolution. The synthetic dashboard remains unchanged; the live lab dashboard is a follow-up. Generated tests demonstrate threshold boundaries, persisted state, concurrency, recovery, retention and atomic rollback.
+
 Read the [architecture decision and review notes](docs/ENGINEERING.md) for the incident transaction, Windows checks and contribution workflow.
 
 See docs/ROADMAP.md. The production deployment milestone is blocked on authentication, authorization, secure configuration, and user approval for cloud resources and cost.
 
 ## Development disclosure
 Initial implementation was AI-assisted; review the code, run the tests and understand changes before presenting them as personal engineering experience.
+
 
