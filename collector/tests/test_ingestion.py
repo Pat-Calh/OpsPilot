@@ -11,6 +11,7 @@ from backend.telemetry import SECOND, create_lab
 from opspilot_collector.client import Collector
 
 
+# Let the server commit, then simulate a missing reply. A retry should leave one stored sample.
 class LostReceiptTransport(httpx.AsyncBaseTransport):
     def __init__(self, app):
         self.transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 3210))

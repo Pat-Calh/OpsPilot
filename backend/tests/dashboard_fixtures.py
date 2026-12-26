@@ -30,6 +30,7 @@ def snapshots():
             states[name] = fixture.client.get("/api/dashboard").json()
 
         save("empty")
+        # Fill the chart with generated activity below the trigger, then open a test incident.
         for j in range(51):
             sample = fixture.sample(round(44 + 16 * math.sin(j / 2) + 9 * math.cos(j * 2), 1))
             sample.update(memory_pct=50 + round(10 * math.cos(j / 5)), disk_pct=28 + j // 10)
@@ -41,6 +42,7 @@ def snapshots():
         for value in [75, 68, 44]:
             fixture.feed(value)
         save("recovered")
+        # Move just beyond the freshness boundary without adding a new sample.
         fixture.now += 46
         save("stale")
         return states

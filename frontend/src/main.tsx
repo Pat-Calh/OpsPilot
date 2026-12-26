@@ -5,6 +5,7 @@ import { type Dashboard, type Incident, nextAction, summarize } from './model';
 import './style.css';
 
 const timeLabel = (stamp: string) => stamp.slice(11, 19);
+// One React app renders both modes. The server tells us which data is available.
 function App() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
@@ -13,6 +14,7 @@ function App() {
     'Overview',
   );
 
+  // Keep the active request across renders without triggering a render when the reference changes.
   const pending = useRef<AbortController | null>(null);
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -20,6 +22,7 @@ function App() {
   async function load() {
     pending.current?.abort();
     const controller = new AbortController();
+    // Only the newest request may update the screen. Older data could undo a recent action on screen.
     pending.current = controller;
     setLoading(true);
     try {
@@ -37,6 +40,7 @@ function App() {
         setOffline(false);
       }
     } catch {
+      // Keep the last successful snapshot visible when a request fails.
       if (!controller.signal.aborted) setOffline(true);
     } finally {
       if (!controller.signal.aborted) setLoading(false);
@@ -47,10 +51,12 @@ function App() {
     return () => pending.current?.abort();
   }, []);
   useEffect(() => {
+    // Poll the lab and retry the initial load. Pause during incident updates and leave the demo manual.
     if (data?.mode === 'synthetic' || busy) return;
     const timer = setInterval(() => void load(), 15000);
     return () => clearInterval(timer);
   }, [data?.mode, busy]);
+  // Reload even on conflict because another operator may have acted first.
   async function transition(i: Incident) {
     const action = nextAction(i.status);
     if (!action || offline || busy) return;
@@ -73,6 +79,7 @@ function App() {
     }
   }
   const stats = data?.mode === 'synthetic' ? summarize(data) : null;
+  // Overview and Incidents share the same cards and controls.
   const incidentList = data?.incidents.map((i) => (
     <article className="incident" key={i.id}>
       <div className="incidenttop">
@@ -87,6 +94,7 @@ function App() {
       <p className="muted">
         {i.host} · {i.severity} severity
       </p>
+      {/* Lab incidents carry measured evidence. The demo supplies a fixed runbook. */}
       {'evidence' in i ? (
         <Investigation
           incident={i}
@@ -107,6 +115,7 @@ function App() {
           </div>
         )
       )}
+      {/* Lab resolution also needs approval from the server. */}
       {nextAction(i.status) && (
         <button
           disabled={
@@ -315,6 +324,7 @@ function App() {
             {view === 'Incidents' && (
               <section className="panel">{queue}</section>
             )}
+            {/* Both modes return the latest 30 actions, newest first. */}
             {view === 'Audit log' && (
               <section className="panel">
                 <h2>Incident activity</h2>

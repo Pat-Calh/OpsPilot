@@ -27,6 +27,7 @@ class ConfigurationError(Exception):
     """Stop rather than retry a misconfigured or unauthorized collector."""
 
 
+# Require explicit opt-in before sampling. Use the alias in place of the machine name.
 def load_enrollment(env):
     if env.get("OPSPILOT_COLLECTOR_LAB") != "1" or sys.platform != "linux" or os.getuid() == 0:
         raise ConfigurationError("Explicit unprivileged Linux VM enrollment required")
@@ -58,6 +59,8 @@ def sample_metrics():
             psutil.disk_usage("/").percent)
 
 
+# Match the Sample model in backend/telemetry.py. Generate one ID per reading
+# and reuse the entire message for retries.
 def payload(host, metrics, utc_now):
     if len(metrics) != 3 or any(isinstance(x, bool) or not isinstance(x, (int, float))
                                or not math.isfinite(x) or not 0 <= x <= 100 for x in metrics):
@@ -69,6 +72,7 @@ def payload(host, metrics, utc_now):
                       separators=(",", ":")).encode("utf-8")
 
 
+# A server can specify a delay in seconds or give an HTTP date.
 def retry_after(value, utc_now):
     if not value:
         return 0.0
@@ -86,6 +90,7 @@ def retry_after(value, utc_now):
         return 0.0
 
 
+# Tests can supply a fake sampler, clock and HTTP client instead of reading the host.
 class Collector:
     def __init__(self, host, token, client, *, sampler=sample_metrics,
                  timer=time.monotonic, sleep=asyncio.sleep,
@@ -95,6 +100,7 @@ class Collector:
         self.utc_now, self.jitter = utc_now, jitter
         self.counts = Counter()
 
+    # Record outcome counts only. Headers and measurements stay out of logs.
     def report(self, outcome):
         self.counts[outcome] += 1
         LOG.info(json.dumps({"event": "collector_tick", "outcome": outcome,
@@ -116,6 +122,7 @@ class Collector:
                     async with self.client.stream("POST", URL, content=data, headers=headers,
                                                   follow_redirects=False) as response:
                         status = response.status_code
+                        # 201 means newly stored. 200 confirms a previously stored sample.
                         if status in (200, 201):
                             return self.report("duplicate" if status == 200 else "accepted")
                         if status in (401, 403, 404) or 300 <= status < 400:
@@ -129,6 +136,7 @@ class Collector:
                 pass  # bounded retry; never emit exception text
             if attempt == 2:
                 break
+            # Increase the delay between retries and respect the server’s minimum wait.
             delay = max(2.0 ** attempt + max(0.0, self.jitter()), wait_hint)
             if self.timer() + delay >= deadline:
                 break
@@ -136,6 +144,7 @@ class Collector:
             await self.sleep(delay)
         return self.report("dropped")
 
+    # Each tick covers measurement and delivery before the next scheduled reading.
     async def tick(self, deadline):
         try:
             # A psutil CPU measurement blocks for one second; keep the event loop responsive.

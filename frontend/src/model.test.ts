@@ -15,6 +15,7 @@ describe('incident workflow', () => {
   });
 });
 
+// Distinguish an allowed 45-second interval from a 46-second gap.
 it('breaks lines after missing values or gaps over 45 seconds and preserves zero', () => {
   const stamp = (t: number) => new Date(t * 1000).toISOString();
   const samples = [0, 45, 91, 92, 93].map((t) => ({

@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from backend.main import create_app
 
+# Use a temporary database so tests leave the developer’s demo history intact.
 class ApiTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

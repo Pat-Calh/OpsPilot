@@ -18,6 +18,7 @@ TOKEN = b"x" * 40  # Fixture only
 HEADERS = {"Authorization": "Bearer " + TOKEN.decode()}
 
 
+# Control both clocks to test expiry, replay and rate limits without waiting.
 class TelemetryTest(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())

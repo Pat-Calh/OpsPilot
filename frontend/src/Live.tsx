@@ -6,11 +6,13 @@
   type Metric,
 } from './model';
 
+// Map API fields to chart labels and colors.
 const metrics = [
   ['cpu_pct', 'CPU', '#69dfc1'],
   ['memory_pct', 'Memory', '#88baff'],
   ['disk_pct', 'Disk', '#c2a3ff'],
 ] as const;
+// Keep charts and evidence in the same UTC time zone as the lab API.
 const time = (stamp: string) => stamp.slice(11, 19);
 const timestamp = (stamp: string) =>
   stamp.slice(0, 10) + ' ' + time(stamp) + ' UTC';
@@ -27,6 +29,7 @@ function Chart({
   color: string;
 }) {
   const segments = series(data, metric);
+  // Never substitute an older value if the newest reading is missing.
   const last = data.samples.at(-1)?.[metric];
   return (
     <section className="panel chart">
@@ -46,11 +49,13 @@ function Chart({
           {[0, 25, 50, 75, 100].map((y) => (
             <path key={y} d={'M0 ' + y + ' H300'} stroke="#324354" />
           ))}
+          {/* At 90% CPU the SVG y coordinate is 10. This guide mirrors the opening threshold. */}
           {metric === 'cpu_pct' && (
             <path d="M0 10 H300" stroke="#ffb578" strokeDasharray="4 4">
               <title>90% CPU threshold</title>
             </path>
           )}
+          {/* Draw sections separately so gaps stay visible. */}
           {segments.map((points, i) => (
             <g key={i} fill={color}>
               <polygon
@@ -94,6 +99,7 @@ function Chart({
   );
 }
 export function Live({ data, offline }: { data: Lab; offline: boolean }) {
+  // Offline describes the browser connection. Stale describes a host that stopped reporting.
   const fresh = offline ? 'offline' : data.freshness;
   return (
     <>
@@ -136,6 +142,7 @@ export function Live({ data, offline }: { data: Lab; offline: boolean }) {
     </>
   );
 }
+// These observations stay with the incident after the chart window moves on.
 function Readings({ title, e }: { title: string; e: Evidence }) {
   return (
     <div>
@@ -151,6 +158,7 @@ function Readings({ title, e }: { title: string; e: Evidence }) {
     </div>
   );
 }
+// Keep past evidence visible even when a stale or offline snapshot cannot confirm recovery.
 export function Investigation({
   incident: i,
   unavailable,

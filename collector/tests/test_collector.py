@@ -14,6 +14,7 @@ from opspilot_collector.client import (Collector, ConfigurationError, URL, load_
                                        make_client, payload, retry_after)
 
 
+# Simulate time passing so retry and scheduling tests can check precise deadlines.
 class Clock:
     now = 0.0
 

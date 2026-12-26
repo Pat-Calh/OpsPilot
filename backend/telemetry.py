@@ -24,6 +24,7 @@ from .storage import connect, migrate
 from .incidents import (Reading, apply_rule, iso, snapshot, transition,
                         IncidentConflict, IncidentMissing)
 
+# Store UTC timestamps as integer microseconds. Convert to ISO strings for browsers.
 SECOND = 1_000_000
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 ALIAS = r"^[a-z][a-z0-9-]{0,31}$"
@@ -34,6 +35,7 @@ def utc_us():
     return time.time_ns() // 1000
 
 
+# This JSON contract applies to every collector implementation.
 class Sample(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
     schema_version: int = Field(ge=1, le=1)
@@ -57,6 +59,7 @@ class Sample(BaseModel):
         return (datetime.fromisoformat(self.observed_at) - EPOCH) // timedelta(microseconds=1)
 
 
+# Reject duplicate keys because normal JSON decoding silently keeps the last value.
 def unique_fields(pairs):
     obj = dict(pairs)
     if len(obj) != len(pairs):
@@ -69,6 +72,7 @@ async def read_json(request):
             or "content-encoding" in request.headers):
         raise HTTPException(415)
     data = bytearray()
+    # Count bytes as they arrive. A request may omit Content-Length.
     async for chunk in request.stream():
         if len(data) + len(chunk) > 4096:
             raise HTTPException(413)
@@ -87,10 +91,12 @@ async def read_sample(request):
         raise HTTPException(422, "Invalid sample") from None
 
 
+# One transaction covers the sample, rule decision, audit events and latest timestamp.
 def record(path, sample, observed, clock):
     key = (sample.host_id, sample.sample_id)
     values = (observed, sample.cpu_pct, sample.memory_pct, sample.disk_pct)
     with connect(path, write=True) as db:
+        # Check IDs first. A retry after a lost response can arrive after newer samples.
         previous = db.execute(
             "SELECT observed,cpu,memory,disk,received FROM samples WHERE host=? AND id=?", key
         ).fetchone()
@@ -98,10 +104,12 @@ def record(path, sample, observed, clock):
             if tuple(previous)[:4] != values:
                 raise HTTPException(409)
             return 200, previous["received"]
+        # For new IDs, advance in observation order. The watermark survives cleanup.
         last = db.execute("SELECT observed FROM watermark WHERE host=?", key[:1]).fetchone()
         if last and observed <= last[0]:
             raise HTTPException(409)
         now = clock()
+        # Allow a minute of delivery delay and five seconds of clock skew. Freshness has its own limit.
         if not now - 60 * SECOND <= observed <= now + 5 * SECOND:
             raise HTTPException(422, "Invalid observation time")
         db.execute("INSERT INTO samples(host,id,observed,cpu,memory,disk,received) VALUES(?,?,?,?,?,?,?)",
@@ -111,6 +119,7 @@ def record(path, sample, observed, clock):
         return 201, now
 
 
+# Delete day-old samples in small transactions so other writers can take turns.
 def prune(path, host, now):
     cutoff = now - 86400 * SECOND
     while True:
@@ -131,6 +140,7 @@ class Bucket:
 
     def take(self):
         now = self.timer()
+        # Allow a burst of three requests. One slot returns every five seconds.
         self.tokens = min(3, self.tokens + (now - self.last) / 5)
         self.last = now
         if self.tokens < 1:
@@ -138,6 +148,7 @@ class Bucket:
         self.tokens -= 1
 
 
+# clock gives UTC microseconds for events. timer measures elapsed seconds for rate limits.
 def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
     if not re.fullmatch(ALIAS, host) or not re.fullmatch(rb"[A-Za-z0-9_-]{32,128}", token):
         raise RuntimeError("Invalid lab enrollment")
@@ -155,6 +166,7 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
                 LOG.error('{"event":"prune_failed"}')
 
     @asynccontextmanager
+    # Verify enrollment and prune old samples before scheduling hourly cleanup.
     async def lifespan(app):
         with connect(path, write=True) as db:
             migrate(db, "lab", host)
@@ -189,14 +201,17 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
         LOG.error('{"event":"storage_failed"}')
         return HTTPException(500, "Storage operation failed")
 
+    # Both read endpoints use the same operator checks. Only the dashboard needs charts.
     def read_snapshot(request, *, history=False):
         local_operator(request)
         try:
             with connect(path) as db:
+                # Keep all reads on one snapshot even if another sample arrives mid-request.
                 db.execute("BEGIN")
                 now = clock()
                 data = snapshot(db, host, now)
                 if history:
+                    # Return 15 minutes in chronological order so charts read from left to right.
                     start = now - 900 * SECOND
                     rows = db.execute("""SELECT observed, cpu, memory, disk FROM samples
                         WHERE host=? AND observed>=? ORDER BY observed""", (host, start))
@@ -247,6 +262,7 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
         try:
             if not request.client or request.client.host != "127.0.0.1":
                 raise HTTPException(403)
+            # The bearer token belongs to the collector. The browser never needs it.
             auth = request.headers.getlist("authorization")
             if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), b"Bearer " + token):
                 raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
@@ -254,6 +270,7 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
             sample, observed = await read_sample(request)
             if sample.host_id != host:
                 raise HTTPException(403)
+            # Move blocking SQLite work off the event loop so it can serve other requests.
             status, received = await asyncio.to_thread(record, path, sample, observed, clock)
             receipt = (EPOCH + timedelta(microseconds=received)).isoformat()
             return JSONResponse({"sample_id": sample.sample_id, "received_at": receipt}, status)
@@ -278,6 +295,7 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
     return app
 
 
+# Check the opened file itself before reading it. Only its owner should have access.
 def read_secret(path):
     if os.name != "posix":
         raise RuntimeError("Lab credential files currently require a Linux VM")

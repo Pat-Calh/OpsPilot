@@ -1,6 +1,7 @@
 ﻿const { chromium } = require('playwright'),
   assert = require('node:assert/strict'),
   path = require('node:path'),
+  // The Python helper prints generated API responses. No live collector or server is required.
   states = JSON.parse(
     require('node:child_process').execFileSync(
       process.argv[2] || 'python',
@@ -20,6 +21,7 @@
     page.on('pageerror', (e) => errors.push(e.message));
     await page.clock.install();
     let state = 'empty';
+    // Serve the local build and the selected test snapshot for each intercepted request.
     await page.route('**/*', (route) => {
       let url = new URL(route.request().url());
       assert.equal(url.origin, 'http://127.0.0.1:8010');
@@ -60,6 +62,7 @@
         synthetic: 'All host readings',
       })) {
         state = k;
+        // Keep the recovered page open and advance one poll to simulate losing connectivity.
         if (k === 'offline') await page.clock.fastForward(15100);
         else await page.goto('http://127.0.0.1:8010/');
         await visible(label);

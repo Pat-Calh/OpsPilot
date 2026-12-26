@@ -1,8 +1,10 @@
 # OpsPilot
 
+New to the codebase? [Follow a dashboard request and a CPU incident through the code](docs/CODE-WALKTHROUGH.md).
+
 A local-first infrastructure operations lab built with React, TypeScript, FastAPI and SQLite. The first milestone demonstrates an incident workflow, durable audit events, and deterministic runbook guidance using synthetic telemetry.
 
-**Development status** — v0.2 local lab. Synthetic mode remains the default. The isolated lab authenticates collector ingestion. Operator access still lacks user authentication. Keep both servers on loopback.
+**Development status** â€” v0.2 local lab. Synthetic mode remains the default. The isolated lab authenticates collector ingestion. Operator access still lacks user authentication. Keep both servers on loopback.
 
 ## Quickstart (Windows PowerShell)
 Requires Python 3.12 and Node.js 22 or newer.

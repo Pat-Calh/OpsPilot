@@ -22,6 +22,7 @@ button:focus-visible {
 .shell {
   min-height: 100vh;
   display: grid;
+  /* Desktop layout places navigation beside the main content. */
   grid-template-columns: 220px 1fr;
 }
 aside {
@@ -178,6 +179,7 @@ small {
   font-weight: 650;
   letter-spacing: -1px;
 }
+/* Keep wide tables scrollable inside the panel. */
 .tablewrap {
   overflow-x: auto;
 }
@@ -379,6 +381,7 @@ button:disabled,
   cursor: not-allowed;
   opacity: 0.6;
 }
+/* Move navigation above the dashboard on tablets. */
 @media (max-width: 1080px) {
   .shell {
     display: block;
@@ -411,6 +414,7 @@ button:disabled,
     gap: 10px;
   }
 }
+/* Stack charts on phones to keep time labels readable. */
 @media (max-width: 690px) {
   .charts,
   .host {

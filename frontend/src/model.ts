@@ -52,7 +52,9 @@ export type Lab = {
   incidents: LabIncident[];
   audit: Audit[];
 };
+// Checking mode tells TypeScript which fields are safe to read on the response.
 export type Dashboard = Synthetic | Lab;
+// Only synthetic hosts have health labels. A fresh lab sample can still show high CPU.
 export function summarize(d: Synthetic) {
   return {
     hosts: d.hosts.length,
@@ -60,6 +62,7 @@ export function summarize(d: Synthetic) {
     active: d.incidents.filter((i) => i.status !== 'resolved').length,
   };
 }
+// Suggest a button label. The API decides whether to accept the action.
 export function nextAction(
   status: Incident['status'],
 ): 'acknowledge' | 'resolve' | null {
@@ -69,11 +72,13 @@ export function nextAction(
       ? 'resolve'
       : null;
 }
+// Turn one metric into separate lines for uninterrupted periods of reporting.
 export function series(
   data: Pick<Lab, 'window_start' | 'as_of' | 'samples'>,
   metric: Metric,
 ) {
   const start = Date.parse(data.window_start);
+  // The collector clock can run a few seconds ahead. Keep its latest point in view.
   const end = Math.max(
     Date.parse(data.as_of),
     Date.parse(data.samples.at(-1)?.observed_at ?? data.as_of),
@@ -82,15 +87,18 @@ export function series(
   let previous = -Infinity;
   for (const sample of data.samples) {
     const value = sample[metric];
+    // Missing values break the line. Zero is a valid reading.
     if (value == null) {
       previous = -Infinity;
       continue;
     }
     const time = Date.parse(sample.observed_at);
+    // Browser dates use milliseconds. Match the 45-second gap rule in incidents.py.
     if (time - previous > 45000) segments.push([]);
     segments
       .at(-1)!
       .push({
+        // Scale time to the SVG width. SVG measures y downward, so 100% belongs at the top.
         x: (300 * (time - start)) / (end - start),
         y: 100 - value,
         title: sample.observed_at + ' · ' + value + '%',
