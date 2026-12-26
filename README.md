@@ -44,6 +44,10 @@ Docker is optional for this milestone. The workflow includes a container build a
 .github/workflows/ci.yml checks Python syntax, backend API behavior, frontend unit tests, TypeScript and production bundling. A dependent job builds the container and checks its HTTP endpoints. Runs on pull requests, pushes to main, and manual dispatch. The workflow is prepared but must be run on GitHub to verify hosted execution. No deployment or secret-dependent tasks are configured yet.
 
 ## Roadmap
+The [v0.2 telemetry design](docs/TELEMETRY-v0.2.md) is in development. The normal server still returns 404 for telemetry. Its database now records the synthetic mode during startup. The isolated Linux lab entry point, `python -m backend.telemetry`, binds only to 127.0.0.1 on port 8010 and disables proxy headers. It requires OPSPILOT_LAB_DB pointing to a separate disposable database, OPSPILOT_HOST for one opaque alias, and OPSPILOT_SECRET_FILE pointing outside the checkout to an owner-only regular file with a 32–128 character base64url token without padding. Never use the workstation or production secrets. The first increment serves ingestion and health only.
+
+Run the standard tests with generated fixtures. The POSIX permission test runs in Linux CI. A single writer checks replays before freshness, then advances a persistent timestamp in the same transaction as the insert. A lost response can be retried safely during the retention window. Older replays conflict after pruning. Rate limits and operational counters are per process, so run one worker per lab.
+
 Read the [architecture decision and review notes](docs/ENGINEERING.md) for the incident transaction, Windows checks and contribution workflow.
 
 See docs/ROADMAP.md. The production deployment milestone is blocked on authentication, authorization, secure configuration, and user approval for cloud resources and cost.
