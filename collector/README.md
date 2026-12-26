@@ -5,8 +5,8 @@ and Linux root-volume disk utilization. It sends one UUID-tagged JSON sample to
 the fixed local API endpoint every 15 seconds. CPU is averaged over one second.
 
 **Do not run the entry point on a developer workstation, a production host, or
-before the isolated VM verification gate (issue #9).** The current lab API is
-loopback-only and does not yet implement incident evaluation or a lab dashboard.
+before the isolated VM verification gate (issue #9).** The loopback lab API
+evaluates CPU incidents and serves the dashboard. Use one collector per alias.
 The explicit opt-in flag is a guard, not VM detection or a security boundary.
 
 ## Generated-fixture verification (safe on a development machine)
