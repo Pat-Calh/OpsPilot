@@ -7,6 +7,7 @@ import sys
 from .client import ConfigurationError, Collector, make_client, load_enrollment
 
 
+# Check enrollment before starting the loop. The context closes the HTTP connection on exit.
 async def run():
     host, token = load_enrollment(os.environ)
     async with make_client() as client:

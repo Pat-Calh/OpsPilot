@@ -56,5 +56,4 @@ readings. Cases cover threshold and cadence boundaries, reboot/restart
 persistence, concurrent duplicate receipts, uniqueness, recovery revocation,
 stale resolution guards, retention, migration, operator locality, contention
 and injected audit-write failures. The existing collector integration test
-continues to verify lost receipts are replay-safe. The live dashboard and
-isolated-VM exercise remain separate follow-ups.
+continues to verify lost receipts are replay-safe. See the [dashboard checks](../README.md#browser-checks) for fixture-based browser coverage. The isolated VM exercise remains a separate follow-up.

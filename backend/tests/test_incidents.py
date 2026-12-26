@@ -20,6 +20,7 @@ ROOT = "http://127.0.0.1:8010"
 URL = "/api/v1/telemetry"
 
 
+# Start here to see how readings change the rule without HTTP or SQLite.
 class PureRuleTests(unittest.TestCase):
     def test_spacing_thresholds_and_gap(self):
         state = RuleState()
@@ -44,6 +45,7 @@ class PureRuleTests(unittest.TestCase):
                                   active=True, recovered=True).revoked, "cpu")
 
 
+# Add the API and temporary SQLite storage to verify the complete lifecycle.
 class IncidentTests(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
@@ -55,6 +57,7 @@ class IncidentTests(unittest.TestCase):
         app = create_lab(self.path, HOST, TOKEN, lambda: self.now * SECOND, lambda: self.now)
         return self.enterContext(TestClient(app, client=(peer, 3000), base_url=ROOT))
 
+    # Advance the test clock instead of sleeping between measurements.
     def sample(self, cpu, step=15):
         self.now += step
         return {"schema_version": 1, "sample_id": str(uuid4()), "host_id": HOST,
@@ -86,6 +89,32 @@ class IncidentTests(unittest.TestCase):
         for cpu in (90, 91, 95):
             self.feed(cpu)
         return self.only_incident()
+
+    def test_dashboard_window_and_locality(self):
+        url = "/api/dashboard"
+        self.assertEqual(self.lab("192.0.2.1").get(url).status_code, 403)
+        for header in ("Host", "Origin"):
+            self.assertEqual(self.client.get(url, headers={header: "untrusted.invalid"}).status_code, 403)
+        empty = self.client.get(url)
+        self.assertEqual(empty.headers["cache-control"], "no-store")
+        self.assertEqual(empty.json()["samples"], [])
+        self.assertEqual(empty.json()["freshness"], "unknown")
+        incident = self.open()
+        data = self.client.get(url).json()
+        self.assertEqual(data["incidents"], [incident])
+        self.assertEqual([s["cpu_pct"] for s in data["samples"]], [90, 91, 95])
+        self.assertEqual(data["samples"][-1], dict(observed_at=data["last_sample_at"],
+                         cpu_pct=95, memory_pct=40, disk_pct=10))
+        self.assertNotIn("samples", self.snapshot())
+        self.now += 900
+        data = self.client.get(url).json()
+        self.assertEqual(len(data["samples"]), 1)
+        self.assertEqual(data["window_start"], data["last_sample_at"])
+        self.now += 1
+        data = self.client.get(url).json()
+        self.assertEqual(data["samples"], [])
+        self.assertEqual(data["freshness"], "stale")
+        self.assertEqual(data["incidents"][0]["evidence"], incident["evidence"])
 
     def test_full_lifecycle_and_duplicate(self):
         self.assertEqual(self.snapshot()["freshness"], "unknown")

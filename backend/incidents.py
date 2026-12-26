@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 SECOND = 1_000_000
 GAP = 45 * SECOND
 SPACING = 10 * SECOND
+# Separate opening and recovery thresholds prevent small fluctuations from toggling the alert.
 HIGH = 90
 LOW = 80
 RULE = "sustained_cpu"
@@ -30,6 +31,7 @@ class Reading:
 
 @dataclass(frozen=True)
 class RuleState:
+    # These tuples hold readings that count toward the next trigger or recovery.
     high: tuple[Reading, ...] = ()
     low: tuple[Reading, ...] = ()
 
@@ -42,6 +44,7 @@ class Decision:
     revoked: str | None = None
 
 
+# Rapid repeats cannot count twice. A disqualifying reading still resets the streak in evaluate().
 def append_spaced(streak, reading):
     if not streak or reading.observed - streak[-1].observed >= SPACING:
         return (*streak, reading)
@@ -53,12 +56,14 @@ def evaluate(state, reading, previous, *, active, recovered):
     gap = previous is not None and reading.observed - previous > GAP
     if gap:
         state = RuleState()
+    # With no active incident, three qualifying high readings open one.
     if not active:
         high = append_spaced(state.high, reading) if reading.cpu >= HIGH else ()
         if len(high) == 3:
             return Decision(RuleState(), opened=high)
         return Decision(RuleState(high=high))
 
+    # An active incident needs manual resolution. A gap or CPU rebound cancels recovery.
     revoked = ("gap" if gap else "cpu") if recovered and (gap or reading.cpu >= LOW) else None
     if recovered and not revoked:
         return Decision(RuleState())
@@ -68,6 +73,7 @@ def evaluate(state, reading, previous, *, active, recovered):
     return Decision(RuleState(low=low), revoked=revoked)
 
 
+# Save partial streaks as timestamp/value pairs so they survive a restart.
 def encode_streak(streak):
     return json.dumps([[r.observed, r.cpu] for r in streak], separators=(",", ":"))
 
@@ -113,6 +119,7 @@ def apply_rule(db, host, reading, previous, now):
                (host, encode_streak(decision.state.high), encode_streak(decision.state.low)))
 
 
+# Recompute on each read so a stopped collector becomes stale without sending another sample.
 def freshness(observed, now):
     if observed is None:
         return "unknown"
@@ -133,6 +140,7 @@ class IncidentMissing(Exception):
     pass
 
 
+# Recheck the action here because the browser may have an older snapshot.
 def transition(db, host, incident_id, action, now):
     incident = db.execute("SELECT * FROM incidents WHERE id=? AND host=?", (incident_id, host)).fetchone()
     if incident is None:
@@ -153,6 +161,7 @@ def transition(db, host, incident_id, action, now):
     return {"id": incident_id, "status": status}
 
 
+# Combine the last observation time, saved evidence and recent activity for the operator.
 def snapshot(db, host, now):
     observed = last_observed(db, host)
     current = freshness(observed, now)
@@ -163,6 +172,7 @@ def snapshot(db, host, now):
             "rule": row["rule"], "status": row["status"], "created_at": iso(row["created"]),
             "resolved_at": iso(row["resolved_at"]), "recovered_at": iso(row["recovered_at"]),
             "recovered": row["recovered_at"] is not None and (row["status"] == "resolved" or current == "fresh"),
+            # Recovery alone is insufficient. The incident must be acknowledged and the host fresh.
             "can_resolve": row["status"] == "acknowledged" and row["recovered_at"] is not None and current == "fresh",
             "evidence": json.loads(row["opening"]),
             "recovery_evidence": json.loads(row["recovery"]) if row["recovery"] else None,
