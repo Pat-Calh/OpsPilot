@@ -15,6 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Test generated counters and file permissions, never launch the collector.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go vet ./... && go test ./... && go build -o "$RUNNER_TEMP/opspilot-agent" .
+        working-directory: agent-go
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
