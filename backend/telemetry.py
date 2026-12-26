@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import logging
+import mimetypes
 import os
 import re
 import sqlite3
@@ -16,10 +17,11 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .storage import connect, migrate
-from .incidents import (Reading, apply_rule, snapshot, transition,
+from .incidents import (Reading, apply_rule, iso, snapshot, transition,
                         IncidentConflict, IncidentMissing)
 
 SECOND = 1_000_000
@@ -187,15 +189,32 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
         LOG.error('{"event":"storage_failed"}')
         return HTTPException(500, "Storage operation failed")
 
-    @app.get("/api/incidents")
-    def incidents(request: Request):
+    def read_snapshot(request, *, history=False):
         local_operator(request)
         try:
             with connect(path) as db:
                 db.execute("BEGIN")
-                return snapshot(db, host, clock())
+                now = clock()
+                data = snapshot(db, host, now)
+                if history:
+                    start = now - 900 * SECOND
+                    rows = db.execute("""SELECT observed, cpu, memory, disk FROM samples
+                        WHERE host=? AND observed>=? ORDER BY observed""", (host, start))
+                    data.update(as_of=iso(now), window_start=iso(start), samples=[
+                        dict(observed_at=iso(t), cpu_pct=c, memory_pct=m, disk_pct=d)
+                        for t, c, m, d in rows
+                    ])
+                return data
         except sqlite3.Error as exc:
             raise storage_error(exc) from None
+
+    @app.get("/api/incidents")
+    def incidents(request: Request):
+        return read_snapshot(request)
+
+    @app.get("/api/dashboard")
+    def dashboard(request: Request):
+        return JSONResponse(read_snapshot(request, history=True), headers={"Cache-Control": "no-store"})
 
     @app.post("/api/incidents/{incident_id}/transition")
     async def change_incident(incident_id: str, request: Request):
@@ -252,6 +271,10 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
             counters["latency_ms_total"] += elapsed
             LOG.info(json.dumps(dict(request_id=uuid4().hex, outcome=outcome,
                                      status=status, elapsed_ms=elapsed)))
+    static_dir = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    if static_dir.is_dir():
+        mimetypes.add_type("text/javascript", ".js")
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
     return app
 
 

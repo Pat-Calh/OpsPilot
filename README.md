@@ -2,7 +2,7 @@
 
 A local-first infrastructure operations lab built with React, TypeScript, FastAPI and SQLite. The first milestone demonstrates an incident workflow, durable audit events, and deterministic runbook guidance using synthetic telemetry.
 
-**Development status:** v0.1 foundation. No production access, authentication, real monitoring agents, model APIs, or remediation execution. Do not expose this unauthenticated lab on a public interface.
+**Development status** � v0.2 local lab. Synthetic mode remains the default. The isolated lab authenticates collector ingestion. Operator access still lacks user authentication. Keep both servers on loopback.
 
 ## Quickstart (Windows PowerShell)
 Requires Python 3.12 and Node.js 22 or newer.
@@ -44,13 +44,33 @@ Docker is optional for this milestone. The workflow includes a container build a
 .github/workflows/ci.yml checks Python syntax, backend API behavior, frontend unit tests, TypeScript and production bundling. A dependent job builds the container and checks its HTTP endpoints. Runs on pull requests, pushes to main, and manual dispatch. The workflow is prepared but must be run on GitHub to verify hosted execution. No deployment or secret-dependent tasks are configured yet.
 
 ## Roadmap
-The [v0.2 telemetry design](docs/TELEMETRY-v0.2.md) is in development. The normal server still returns 404 for telemetry. Its database now records the synthetic mode during startup. The isolated Linux lab entry point, `python -m backend.telemetry`, binds only to 127.0.0.1 on port 8010 and disables proxy headers. It requires OPSPILOT_LAB_DB pointing to a separate disposable database, OPSPILOT_HOST for one opaque alias, and OPSPILOT_SECRET_FILE pointing outside the checkout to an owner-only regular file with a 32–128 character base64url token without padding. Never use the workstation or production secrets. The first increment serves ingestion and health only.
+The [v0.2 telemetry design](docs/TELEMETRY-v0.2.md) is in development. The normal server still returns 404 for telemetry. Its database now records the synthetic mode during startup. The isolated Linux lab entry point, `python -m backend.telemetry`, binds only to 127.0.0.1 on port 8010 and disables proxy headers. It requires OPSPILOT_LAB_DB pointing to a separate disposable database, OPSPILOT_HOST for one opaque alias, and OPSPILOT_SECRET_FILE pointing outside the checkout to an owner-only regular file with a 32–128 character base64url token without padding. Never use the workstation or production secrets. Build the frontend before starting the lab in a disposable Linux VM.
 
 Run the standard tests with generated fixtures. The POSIX permission test runs in Linux CI. A single writer checks replays before freshness, then advances a persistent timestamp in the same transaction as the insert. A lost response can be retried safely during the retention window. Older replays conflict after pruning. Rate limits and operational counters are per process, so run one worker per lab.
 
 The second v0.2 increment adds the separately packaged [read-only collector](collector/README.md). Its generated-fixture tests cover cadence, retry deadlines, credential handling and a lost receipt after SQLite commits. No VM exercise, real telemetry or deployment has been performed. The collector is not part of the default Docker image or synthetic server.
 
-The third v0.2 increment adds the deterministic [CPU incident engine](docs/INCIDENTS-v0.2.md). Its lab-only incident API exposes threshold evidence and manual acknowledgment/resolution. The synthetic dashboard remains unchanged; the live lab dashboard is a follow-up. Generated tests demonstrate threshold boundaries, persisted state, concurrency, recovery, retention and atomic rollback.
+The third v0.2 increment adds the deterministic [CPU incident engine](docs/INCIDENTS-v0.2.md). Its lab-only incident API exposes threshold evidence and manual acknowledgment/resolution. The dashboard uses these same incident rules. Generated tests demonstrate threshold boundaries, persisted state, concurrency, recovery, retention and atomic rollback.
+
+## Live telemetry dashboard
+
+Open http://127.0.0.1:8010/ inside the configured lab VM. Use the built UI on the same origin as the API. The Vite proxy targets synthetic mode. The browser never needs the collector token.
+
+The lab polls `GET /api/dashboard` every 15 seconds. One SQLite read transaction returns the incident snapshot plus `as_of`, `window_start` and the last 15 minutes of ordered CPU, memory and disk percentages. This keeps chart data consistent with the incident decision and avoids streaming infrastructure for a single host. The wire format for collectors is unchanged.
+
+The host starts unknown and becomes stale after 45 seconds without a sample. Gaps break chart lines. Missing values display as N/A. An offline API leaves the previous snapshot visible and disables actions until a successful refresh. Acknowledgment and resolution remain manual. The server checks freshness and recovery again on resolution.
+
+### Browser checks
+
+From the repository root after building, use Node with Playwright available and Chromium installed. Set `BROWSER_CHANNEL=msedge` for installed Edge. The optional second argument below points to the Python environment with backend dependencies.
+
+```powershell
+node frontend/check-dashboard.cjs .venv/Scripts/python.exe
+```
+
+The script checks both apps with TestClient, then intercepts browser requests using generated snapshots and local build assets. It covers six states at 320, 390, 721, 768 and 1440 px, polling, offline recovery and incident controls. No running service or workstation readings are needed. Set `REVIEW_DIR` to an output directory for desktop and mobile screenshots.
+
+To roll back, stop the lab, restore the prior application revision and rebuild the frontend. No database migration is required. Keep the lab database separate from the synthetic one.
 
 Read the [architecture decision and review notes](docs/ENGINEERING.md) for the incident transaction, Windows checks and contribution workflow.
 
