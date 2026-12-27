@@ -76,6 +76,27 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Exercise this exact build under the existing required frontend check.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m venv .venv && .venv/bin/python scripts/install_test_env.py
+        working-directory: .
+      - run: ./node_modules/.bin/playwright install --with-deps chromium --only-shell
+      - name: Check dashboard states and polling
+        working-directory: .
+        run: node frontend/check-dashboard.cjs .venv/bin/python
+      - name: Exercise desktop and touch incident workflows
+        working-directory: .
+        run: .venv/bin/python -m backend.tests.check_access
+      - name: Save browser failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-failures
+          path: browser-failures/*.png
+          if-no-files-found: ignore
+          retention-days: 7
   # After both suites pass, check the image serves the demo and a JavaScript bundle.
   container:
     runs-on: ubuntu-latest

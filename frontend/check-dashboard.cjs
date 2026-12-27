@@ -14,8 +14,9 @@ const { chromium } = require('playwright'),
     channel: process.env.BROWSER_CHANNEL,
     headless: true,
   });
+  let page;
   try {
-    const page = await browser.newPage();
+    page = await browser.newPage();
     page.setDefaultTimeout(3500);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -118,6 +119,9 @@ const { chromium } = require('playwright'),
     await visible('Incident activity');
     assert.deepEqual(errors, []);
     console.log('ack, guarded resolve, polling, offline retry and audit OK');
+  } catch (error) {
+    await require('./failure.cjs')(page, 'dashboard');
+    throw error;
   } finally {
     await browser.close();
   }
