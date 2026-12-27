@@ -70,7 +70,9 @@ docker run --rm -p 127.0.0.1:8000:8000 -v opspilot-data:/app/data opspilot:local
 Docker is optional for this milestone. The workflow includes a container build and HTTP smoke test.
 
 ## CI
-.github/workflows/ci.yml checks Python syntax, backend API behavior, frontend unit tests, TypeScript and production bundling. A dependent job builds the container and checks its HTTP endpoints. Runs on pull requests, pushes to main, and manual dispatch. The workflow is prepared but must be run on GitHub to verify hosted execution. No deployment or secret-dependent tasks are configured yet.
+[OpsPilot CI](.github/workflows/ci.yml) tests Python, Go and TypeScript, builds the container, checks its HTTP endpoints and scans the image with Trivy. [OpsPilot Security](.github/workflows/security.yml) runs Gitleaks and CodeQL. Both workflows run on pull requests, pushes to main, manual dispatch and a weekly schedule. Neither deploys the app.
+
+Start with the [CI security field guide](docs/CI-SECURITY.md) to trace a pull request, interpret failures, maintain scanner versions and review branch protection. [Dependabot](.github/dependabot.yml) checks for dependency updates weekly.
 
 ## Roadmap
 The [v0.2 telemetry design](docs/TELEMETRY-v0.2.md) is in development. The normal server still returns 404 for telemetry. Its database now records the synthetic mode during startup. The isolated Linux lab entry point, `python -m backend.telemetry`, binds only to 127.0.0.1 on port 8010 and disables proxy headers. It requires OPSPILOT_LAB_DB pointing to a separate disposable database, OPSPILOT_HOST for one opaque alias, and OPSPILOT_SECRET_FILE pointing outside the checkout to an owner-only regular file with a 32–128 character base64url token without padding. Never use the workstation or production secrets. Build the frontend before starting the lab in a disposable Linux VM.

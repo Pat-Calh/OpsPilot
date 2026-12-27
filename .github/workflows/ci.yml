@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Rebuild the image weekly so newly published advisories get checked.
+  schedule:
+    - cron: '17 8 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -13,16 +16,19 @@ jobs:
   # Install the collector for imports. Tests use generated samples without starting the agent.
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Test generated counters and file permissions, never launch the collector.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
           cache: false
       - run: go vet ./... && go test ./... && go build -o "$RUNNER_TEMP/opspilot-agent" .
         working-directory: agent-go
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -37,12 +43,15 @@ jobs:
   # Run model tests, check TypeScript and build the browser assets.
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -53,9 +62,12 @@ jobs:
   # After both suites pass, check the image serves the demo and a JavaScript bundle.
   container:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [backend, frontend]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t opspilot:ci .
       - name: Smoke test container
         shell: bash
@@ -72,4 +84,14 @@ jobs:
           asset=$(grep -oE '/assets/[[:alnum:]_-]+\.js' "$RUNNER_TEMP/index.html")
           curl -fsS --max-time 5 "$base$asset" -o /dev/null -w '%{content_type}\n' \
             | grep -Ei '^(text|application)/javascript(;|$)'
-
+      # Inspect the exact local image that passed the smoke test. No registry push.
+      - name: Trivy | Check for fixable high and critical vulnerabilities
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          ./trivy image --image-src docker --scanners vuln --no-progress \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 opspilot:ci
