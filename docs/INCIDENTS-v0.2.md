@@ -38,8 +38,9 @@ CPU-specific checklist and whether resolution is currently allowed.
 `{"action":"acknowledge"}` or `{"action":"resolve"}` with application/json.
 Invalid transitions return 409, missing incident 404 and database contention
 503. The API rejects non-loopback peers, alternate Host headers and foreign
-browser origins. It does **not** implement human user authentication yet;
-the collector token is exclusively for ingestion. Only use in the isolated VM.
+browser origins. [Sign in](ACCESS.md) as an operator or admin and include
+`X-OpsPilot: 1` for writes. Only admins receive audit events. The collector
+token is exclusively for ingestion. Only use in the isolated VM.
 Audit rows are durable, not tamper-proof.
 
 The lab database advances to schema version 2 transactionally, retains existing

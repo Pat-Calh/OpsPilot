@@ -1,4 +1,4 @@
-﻿const { chromium } = require('playwright'),
+const { chromium } = require('playwright'),
   assert = require('node:assert/strict'),
   path = require('node:path'),
   // The Python helper prints generated API responses. No live collector or server is required.
@@ -25,6 +25,14 @@
     await page.route('**/*', (route) => {
       let url = new URL(route.request().url());
       assert.equal(url.origin, 'http://127.0.0.1:8010');
+      if (url.pathname === '/api/session')
+        return route.fulfill({
+          json: {
+            username: 'fixture',
+            role: 'admin',
+            expires: Math.floor(Date.now() / 1000) + 28800,
+          },
+        });
       if (url.pathname === '/api/dashboard') {
         return state === 'offline'
           ? route.fulfill({ status: 503 })

@@ -9,7 +9,13 @@ Accepted for the local lab. The demo needs to survive a restart and explain ever
 3. The server enforces open → acknowledged → resolved. Missing incidents return 404 and unsupported actions return 422. The connection context commits the status update and audit insert together or rolls both back on error.
 4. React reloads the dashboard. Resolving the record reduces the active count while the simulated database host stays degraded. The runbook is fixed guidance. No model or remediation runs.
 
-SQLite serializes writes. Revisit storage before introducing concurrent telemetry ingestion. The audit table is mutable and lacks actor identity. Keep the unauthenticated service on loopback.
+SQLite serializes writes. [Local accounts](ACCESS.md) now identify incident actors, but the audit table remains mutable. Keep the service on loopback.
+
+## ADR 002 — Separate browser accounts from collector enrollment
+
+Store accounts and sessions in the database for each mode. A disabled account or a changed role invalidates its sessions in the same transaction. Incident writes check the current role under the existing write lock, then save the actor with the status change. Older audit rows remain anonymous.
+
+The initial administrator requires local terminal access. This avoids giving the first browser to reach the app control of the database. Keep the collector token limited to ingestion. A collector restart does not sign operators out, and a browser session cannot submit telemetry.
 
 ## Review and verification
 

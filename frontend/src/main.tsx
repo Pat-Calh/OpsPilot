@@ -1,3 +1,5 @@
+import { Access, Users, api } from './Access';
+import type { User } from './model';
 import { Live, Investigation } from './Live';
 import { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,13 +8,25 @@ import './style.css';
 
 const timeLabel = (stamp: string) => stamp.slice(11, 19);
 // One React app renders both modes. The server tells us which data is available.
-function App() {
+function App({ user }: { user: User }) {
+  const admin = user.role === 'admin';
+  const tabs = admin
+    ? (['Overview', 'Incidents', 'Audit log', 'Users'] as const)
+    : (['Overview', 'Incidents'] as const);
+  async function logout() {
+    try {
+      await api('logout', 'POST');
+      window.location.reload();
+    } catch {
+      setError('Sign out failed. Check the connection and try again.');
+    }
+  }
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<'Overview' | 'Incidents' | 'Audit log'>(
-    'Overview',
-  );
+  const [view, setView] = useState<
+    'Overview' | 'Incidents' | 'Audit log' | 'Users'
+  >('Overview');
 
   // Keep the active request across renders without triggering a render when the reference changes.
   const pending = useRef<AbortController | null>(null);
@@ -33,6 +47,7 @@ function App() {
           AbortSignal.timeout(10000),
         ]),
       });
+      if (r.status === 401) window.dispatchEvent(new Event('signed-out'));
       if (!r.ok) throw new Error();
       const result: Dashboard = await r.json();
       if (!controller.signal.aborted) {
@@ -66,7 +81,7 @@ function App() {
     try {
       const r = await fetch('/api/incidents/' + i.id + '/transition', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-OpsPilot': '1' },
         body: JSON.stringify({ action }),
         signal: AbortSignal.timeout(10000),
       });
@@ -116,7 +131,7 @@ function App() {
         )
       )}
       {/* Lab resolution also needs approval from the server. */}
-      {nextAction(i.status) && (
+      {user.role !== 'viewer' && nextAction(i.status) && (
         <button
           disabled={
             busy ||
@@ -155,13 +170,13 @@ function App() {
           <span className="dot" /> Local lab
         </div>
         <nav>
-          {(['Overview', 'Incidents', 'Audit log'] as const).map((v, n) => (
+          {tabs.map((v, n) => (
             <button
               key={v}
               className={view === v ? 'nav active' : 'nav'}
               onClick={() => setView(v)}
             >
-              <span>{['▦', '◉', '≡'][n]}</span>
+              <span>{['▦', '◉', '≡', '♙'][n]}</span>
               {v}
             </button>
           ))}
@@ -177,6 +192,14 @@ function App() {
         </div>
       </aside>
       <main>
+        <div className="identity">
+          <span>
+            {user.username} · {user.role}
+          </span>
+          <button className="secondary" onClick={logout}>
+            Sign out
+          </button>
+        </div>
         <header>
           <div>
             <div className="eyebrow">OPERATIONS / LOCAL LAB</div>
@@ -325,7 +348,8 @@ function App() {
               <section className="panel">{queue}</section>
             )}
             {/* Both modes return the latest 30 actions, newest first. */}
-            {view === 'Audit log' && (
+            {admin && view === 'Users' && <Users user={user} />}
+            {admin && view === 'Audit log' && (
               <section className="panel">
                 <h2>Incident activity</h2>
                 {data.audit.length === 0 ? (
@@ -339,6 +363,7 @@ function App() {
                       <thead>
                         <tr>
                           <th>Action</th>
+                          <th>Actor</th>
                           <th>Incident</th>
                           <th>Time</th>
                         </tr>
@@ -347,6 +372,7 @@ function App() {
                         {data.audit.map((e) => (
                           <tr key={e.id}>
                             <td>{e.action}</td>
+                            <td>{e.actor ?? 'Legacy'}</td>
                             <td>
                               INC-{String(e.incident_id).padStart(4, '0')}
                             </td>
@@ -365,4 +391,6 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <Access>{(user) => <App user={user} />}</Access>,
+);

@@ -1,3 +1,4 @@
+from backend.tests.accounts import sign_in
 import mimetypes
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ class ApiTest(unittest.TestCase):
         self.path = Path(self.temp.name) / "test.sqlite3"
         self.client = TestClient(create_app(self.path))
         self.client.__enter__()
+        sign_in(self.client, self.path)
 
     def tearDown(self):
         self.client.__exit__(None, None, None)
@@ -46,6 +48,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(data["incidents"][0]["status"], "resolved")
         self.assertEqual([e["action"] for e in data["audit"]], ["resolve", "acknowledge"])
         with TestClient(create_app(self.path)) as restarted:
+            sign_in(restarted, self.path)
             self.assertEqual(restarted.get("/api/dashboard").json()["incidents"][0]["status"], "resolved")
 
     def test_invalid_transitions(self):

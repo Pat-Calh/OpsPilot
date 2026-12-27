@@ -88,9 +88,9 @@ def evidence(streak, threshold, comparison):
             "readings": [{"observed_at": iso(r.observed), "cpu_pct": r.cpu} for r in streak]}
 
 
-def audit(db, incident_id, action, now, details=None):
-    db.execute("INSERT INTO audit(incident_id,action,created,details) VALUES(?,?,?,?)",
-               (incident_id, action, now, json.dumps(details or {}, separators=(",", ":"))))
+def audit(db, incident_id, action, now, details=None, actor="CPU engine"):
+    db.execute("INSERT INTO audit(incident_id,action,created,details,actor) VALUES(?,?,?,?,?)",
+               (incident_id, action, now, json.dumps(details or {}, separators=(",", ":")), actor))
 
 
 def apply_rule(db, host, reading, previous, now):
@@ -141,7 +141,7 @@ class IncidentMissing(Exception):
 
 
 # Recheck the action here because the browser may have an older snapshot.
-def transition(db, host, incident_id, action, now):
+def transition(db, host, incident_id, action, now, actor):
     incident = db.execute("SELECT * FROM incidents WHERE id=? AND host=?", (incident_id, host)).fetchone()
     if incident is None:
         raise IncidentMissing
@@ -155,7 +155,7 @@ def transition(db, host, incident_id, action, now):
         raise IncidentConflict
     db.execute("UPDATE incidents SET status=?,resolved_at=? WHERE id=?",
                (status, now if status == "resolved" else None, incident_id))
-    audit(db, incident_id, action, now)
+    audit(db, incident_id, action, now, actor=actor)
     if status == "resolved":
         db.execute("DELETE FROM rule_state WHERE host=?", (host,))
     return {"id": incident_id, "status": status}
@@ -180,7 +180,7 @@ def snapshot(db, host, now):
         })
     audit_rows = db.execute("""SELECT a.* FROM audit a JOIN incidents i ON i.id=a.incident_id
         WHERE i.host=? ORDER BY a.id DESC LIMIT 30""", (host,))
-    history = [{"id": row["id"], "incident_id": row["incident_id"], "action": row["action"],
+    history = [{"actor": row["actor"], "id": row["id"], "incident_id": row["incident_id"], "action": row["action"],
                 "created_at": iso(row["created"]), "details": json.loads(row["details"])}
                for row in audit_rows]
     return {"mode": "lab", "host_id": host, "last_sample_at": iso(observed), "freshness": current,
