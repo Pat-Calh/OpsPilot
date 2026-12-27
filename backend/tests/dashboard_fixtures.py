@@ -1,10 +1,11 @@
-﻿"""Generate browser snapshots on stdout using only disposable TestClient databases."""
+"""Generate browser snapshots on stdout using only disposable TestClient databases."""
 import json
 import math
 import re
 
 from fastapi.testclient import TestClient
 
+from backend.tests.accounts import sign_in
 from backend.main import create_app
 from backend.tests.test_incidents import IncidentTests
 
@@ -22,6 +23,7 @@ def snapshots():
     try:
         fixture.setUp()
         with TestClient(create_app(fixture.path.with_name("demo.sqlite3"))) as demo:
+            sign_in(demo, fixture.path.with_name("demo.sqlite3"))
             smoke(demo, "synthetic")
             states = {"synthetic": demo.get("/api/dashboard").json()}
         smoke(fixture.client, "lab")

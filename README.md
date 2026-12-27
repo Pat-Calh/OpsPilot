@@ -6,7 +6,7 @@ The [Go agent](agent-go/README.md) is an alternative to the Python collector for
 
 A local-first infrastructure operations lab built with React, TypeScript, FastAPI and SQLite. The first milestone demonstrates an incident workflow, durable audit events, and deterministic runbook guidance using synthetic telemetry.
 
-**Development status** — v0.2 local lab. Synthetic mode remains the default. The isolated lab authenticates collector ingestion. Operator access still lacks user authentication. Keep both servers on loopback.
+**Development status** — local lab. Synthetic mode remains the default. Both dashboards require an operator account. Collector authentication is separate. Keep both servers on loopback.
 
 ## Quickstart (Windows PowerShell)
 Requires Python 3.12 and Node.js 22 or newer.
@@ -24,8 +24,14 @@ cd ..
 
 If the Python launcher lacks 3.12 and uv is installed, replace the first command with `uv venv --python 3.12 --seed .venv`. Use `npm.cmd` if PowerShell blocks npm.ps1.
 
-Open http://127.0.0.1:8000. API documentation: http://127.0.0.1:8000/docs.
-The UI can acknowledge and resolve a seeded incident; the operations only update SQLite records. Host health remains synthetic and independent of incident status. Audit records persist between restarts. To reset the demo, stop the server and remove the demo SQLite database in backend/data (or your custom OPSPILOT_DB path, only if disposable).
+Leave the server running. On first use, open a second terminal in the repository root and run
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.auth
+```
+
+Choose a lowercase username and a unique 15–128 character password. The prompt hides your typing. Sign in at http://127.0.0.1:8000. Open **Users** to create viewer and operator accounts. See [accounts and permissions](docs/ACCESS.md) for lab and Docker setup. API documentation is at http://127.0.0.1:8000/docs.
+Operators and admins can acknowledge and resolve a seeded incident. Host health remains synthetic and independent of incident status. Accounts, sessions and audit records persist in SQLite. Removing the database also removes all accounts and history.
 
 For hot reload, run the backend with --reload and in a second terminal run npm run dev from frontend (Vite proxies API calls to port 8000).
 
@@ -78,7 +84,7 @@ To roll back, stop the lab, restore the prior application revision and rebuild t
 
 Read the [architecture decision and review notes](docs/ENGINEERING.md) for the incident transaction, Windows checks and contribution workflow.
 
-See docs/ROADMAP.md. The production deployment milestone is blocked on authentication, authorization, secure configuration, and user approval for cloud resources and cost.
+See docs/ROADMAP.md. Local accounts are for the loopback lab. Production deployment still requires transport security, deployment review and user approval for cloud resources and cost.
 
 ## Development disclosure
 Initial implementation was AI-assisted; review the code, run the tests and understand changes before presenting them as personal engineering experience.

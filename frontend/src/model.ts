@@ -1,4 +1,6 @@
-﻿export type Host = {
+export type Role = 'viewer' | 'operator' | 'admin';
+export type User = { username: string; role: Role; expires: number };
+export type Host = {
   name: string;
   role: string;
   cpu: number;
@@ -18,6 +20,7 @@ export type Audit = {
   id: number;
   incident_id: number;
   action: string;
+  actor: string | null;
   created_at: string;
 };
 export type Synthetic = {
@@ -95,14 +98,12 @@ export function series(
     const time = Date.parse(sample.observed_at);
     // Browser dates use milliseconds. Match the 45-second gap rule in incidents.py.
     if (time - previous > 45000) segments.push([]);
-    segments
-      .at(-1)!
-      .push({
-        // Scale time to the SVG width. SVG measures y downward, so 100% belongs at the top.
-        x: (300 * (time - start)) / (end - start),
-        y: 100 - value,
-        title: sample.observed_at + ' · ' + value + '%',
-      });
+    segments.at(-1)!.push({
+      // Scale time to the SVG width. SVG measures y downward, so 100% belongs at the top.
+      x: (300 * (time - start)) / (end - start),
+      y: 100 - value,
+      title: sample.observed_at + ' · ' + value + '%',
+    });
     previous = time;
   }
   return segments;

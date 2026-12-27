@@ -1,6 +1,6 @@
 # How OpsPilot works
 
-Start with [backend/main.py](../backend/main.py). You can follow the demo from a browser click to a database update without running a collector.
+Start with [backend/main.py](../backend/main.py). You can follow the demo from a browser click to a database update without running a collector. [Create your first administrator](ACCESS.md) and sign in before trying the incident actions.
 
 ## 1. Follow one click in the demo
 

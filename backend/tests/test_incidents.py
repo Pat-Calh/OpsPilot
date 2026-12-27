@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from backend.incidents import Decision, Reading, RuleState, evaluate
+from backend.tests.accounts import sign_in
 from backend.main import create_app
 from backend.storage import connect, migrate
 from backend.telemetry import SECOND, create_lab, prune
@@ -55,7 +56,10 @@ class IncidentTests(unittest.TestCase):
 
     def lab(self, peer="127.0.0.1"):
         app = create_lab(self.path, HOST, TOKEN, lambda: self.now * SECOND, lambda: self.now)
-        return self.enterContext(TestClient(app, client=(peer, 3000), base_url=ROOT))
+        client = self.enterContext(TestClient(app, client=(peer, 3000), base_url=ROOT))
+        if peer == "127.0.0.1":
+            sign_in(client, self.path)
+        return client
 
     # Advance the test clock instead of sleeping between measurements.
     def sample(self, cpu, step=15):

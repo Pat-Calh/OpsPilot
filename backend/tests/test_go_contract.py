@@ -1,4 +1,4 @@
-﻿"""Exercise Go encoding and Python ingestion without a socket or a real sampler."""
+"""Exercise Go encoding and Python ingestion without a socket or a real sampler."""
 import os
 import shutil
 import subprocess
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from backend.tests.accounts import sign_in
 from backend.telemetry import SECOND, create_lab
 
 
@@ -33,6 +34,7 @@ class GoContract(unittest.TestCase):
                                            headers={"Content-Type": "application/json",
                                                     "Authorization": "Bearer " + token})
                     self.assertEqual(response.status_code, expected)
+                sign_in(client, Path(tmp) / "fixture.sqlite3")
                 samples = client.get("/api/dashboard").json()["samples"]
                 self.assertEqual(len(samples), 1)
                 self.assertEqual([samples[0][key] for key in ("cpu_pct", "memory_pct", "disk_pct")],

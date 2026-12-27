@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from . import auth as accounts
 from .storage import connect, migrate
 from .incidents import (Reading, apply_rule, iso, snapshot, transition,
                         IncidentConflict, IncidentMissing)
@@ -170,6 +171,7 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
     async def lifespan(app):
         with connect(path, write=True) as db:
             migrate(db, "lab", host)
+            accounts.initialize(db)
         prune(path, host, clock())
         task = asyncio.create_task(cleanup())
         try:
@@ -187,13 +189,15 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
         return {"status": "ok", "mode": "lab"}
 
     def local_operator(request):
-        # User authentication is a future milestone; these are VM-local controls.
+        # Keep the lab local even for a signed-in administrator.
         if not request.client or request.client.host != "127.0.0.1":
             raise HTTPException(403)
         if request.headers.get("host") != "127.0.0.1:8010":
             raise HTTPException(403)
         if request.headers.get("origin") not in (None, "http://127.0.0.1:8010"):
             raise HTTPException(403)
+
+    accounts.install(app, path, "lab", local_operator)
 
     def storage_error(exc):
         if (getattr(exc, "sqlite_errorcode", 0) & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
@@ -209,7 +213,10 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
                 # Keep all reads on one snapshot even if another sample arrives mid-request.
                 db.execute("BEGIN")
                 now = clock()
+                user = accounts.require(db, request)
                 data = snapshot(db, host, now)
+                if user["role"] != "admin":
+                    data["audit"] = []
                 if history:
                     # Return 15 minutes in chronological order so charts read from left to right.
                     start = now - 900 * SECOND
@@ -244,7 +251,8 @@ def create_lab(path, host, token, clock=utc_us, timer=time.monotonic):
 
         def commit_transition():
             with connect(path, write=True) as db:
-                return transition(db, host, incident_id, body["action"], clock())
+                user = accounts.require(db, request, ("operator", "admin"))
+                return transition(db, host, incident_id, body["action"], clock(), user["username"])
 
         try:
             return await asyncio.to_thread(commit_transition)

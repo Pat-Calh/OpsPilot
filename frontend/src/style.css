@@ -453,3 +453,72 @@ button:disabled,
     letter-spacing: 0.7px;
   }
 }
+.signin {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 18px;
+}
+.signin .panel {
+  width: min(100%, 400px);
+  padding: 28px;
+}
+.signin h1,
+.access h2 {
+  margin-top: 20px;
+}
+.access code {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #91e1cf;
+  margin: 8px 0;
+}
+.access label {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0 5px;
+  font-size: 14px;
+}
+.access input,
+.access select {
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  padding: 10px;
+  background: #101925;
+  border: 1px solid #415364;
+  border-radius: 7px;
+}
+.access .primary {
+  margin: 14px 0;
+  width: 100%;
+}
+.account,
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  padding: 10px 0;
+}
+.account {
+  border-top: 1px solid #2a3747;
+}
+.account b {
+  margin-right: auto;
+}
+.identity {
+  justify-content: flex-end;
+  color: #abc0cd;
+  margin-bottom: 10px;
+}
+@media (max-width: 600px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .identity {
+    justify-content: space-between;
+  }
+}
