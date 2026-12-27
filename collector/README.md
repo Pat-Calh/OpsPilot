@@ -14,8 +14,7 @@ The explicit opt-in flag is a guard, not VM detection or a security boundary.
 From the repository root, in a Python 3.12 virtual environment:
 
 ```sh
-python -m pip install -r backend/requirements.txt
-python -m pip install ./collector
+python scripts/install_test_env.py
 python -m unittest discover -s collector/tests -v
 ```
 
@@ -26,7 +25,7 @@ No real host measurement or socket connection is made.
 
 ## Planned disposable Linux VM exercise (approval pending)
 
-After the review gate, install the package in its own virtual environment
+After the review gate, follow the [locked collector install](../docs/PYTHON-DEPENDENCIES.md#collector-only) in its own virtual environment
 inside the VM. Run the lab API and collector as separate unprivileged processes
 with the same enrolled opaque alias. They may use separate OS users, each
 with its own owner-only copy of the runtime token outside the repository.

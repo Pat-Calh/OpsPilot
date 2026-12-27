@@ -1,0 +1,2 @@
+# Build our local package without an unpinned isolated build environment.
+setuptools==84.2.1

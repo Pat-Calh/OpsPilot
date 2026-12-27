@@ -14,7 +14,7 @@ From the repository root:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r backend/requirements.txt
 cd frontend
 npm ci
 npm run build
@@ -55,8 +55,12 @@ The browser selects a local runbook using the recorded scenario or CPU rule. The
 This first investigation release uses deterministic rules. It makes no model calls, runs no commands and never modifies the incident. The suggested Linux commands are references for an approved lab. Confidence describes limits of the evidence, without assigning a numeric probability.
 
 ## Tests
+Use the [locked test environment](docs/PYTHON-DEPENDENCIES.md) for the API tests, collector tests and browser fixtures. The runtime quickstart installs only the web server and its dependencies.
+
 ```powershell
+.\.venv\Scripts\python.exe scripts/install_test_env.py
 .\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s collector/tests -v
 cd frontend
 npm test
 npm run build
@@ -93,7 +97,7 @@ The host starts unknown and becomes stale after 45 seconds without a sample. Gap
 
 ### Browser checks
 
-From the repository root after building, use Node with Playwright available and Chromium installed. Set `BROWSER_CHANNEL=msedge` for installed Edge. The optional second argument below points to the Python environment with backend dependencies.
+From the repository root after building, use Node with Playwright available and Chromium installed. Set `BROWSER_CHANNEL=msedge` for installed Edge. The optional second argument below points to the Python environment with test dependencies.
 
 ```powershell
 node frontend/check-dashboard.cjs .venv/Scripts/python.exe
