@@ -1,6 +1,6 @@
 # How to read OpsPilot's security checks
 
-Imagine a pull request that updates FastAPI in [backend/requirements.txt](../backend/requirements.txt). The backend tests tell you whether signing in and resolving an incident still work. Trivy checks the packages actually installed in the image. CodeQL examines how the application uses data. Gitleaks checks whether someone committed a credential during the change.
+Imagine a pull request that updates FastAPI in [backend/requirements.in](../backend/requirements.in) and regenerates the [Python locks](PYTHON-DEPENDENCIES.md). The backend tests tell you whether signing in and resolving an incident still work. Trivy checks the packages actually installed in the image. CodeQL examines how the application uses data. Gitleaks checks whether someone committed a credential during the change.
 
 ## Follow a pull request
 
@@ -9,6 +9,7 @@ Open the pull request's **Checks** tab. Select a job and expand the first failin
 | Check | What runs | What to look for |
 | --- | --- | --- |
 | [CI → backend](../.github/workflows/ci.yml) | Go vet, tests and build, Python compilation, backend and collector tests | The first failing test and expected versus actual result. The Go binary is compiled without starting a collector. |
+| CI → windows-install | Install the locked wheels and build the local collector in a fresh Python 3.12 environment | Look for missing Windows wheels, hash failures or a TestClient transport mismatch. This new job is separate from the existing required checks. |
 | CI → frontend | Install from the lockfile, run unit tests and build the React app | A lockfile mismatch, a failed test or a TypeScript error. |
 | CI → container | After both jobs pass, build `opspilot:ci`, smoke-test HTTP and scan the same image with Trivy | Check which step failed. A failed build or smoke test means the scanner did not run. |
 | [Security → Gitleaks](../.github/workflows/security.yml) | Fetch full history and scan Git changes with matching values redacted | The rule, file and commit. Removing a line in a later commit leaves earlier history intact. |

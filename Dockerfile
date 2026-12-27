@@ -11,7 +11,11 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPSPILOT_DB=/app/data/opspilot.sqlite3
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt && useradd --create-home --uid 10001 opspilot && mkdir -p /app/data && chown opspilot:opspilot /app/data
+# Install only verified runtime wheels. No collector, test transport or local builds.
+RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r backend/requirements.txt \
+    && python -m pip check \
+    && useradd --create-home --uid 10001 opspilot \
+    && mkdir -p /app/data && chown opspilot:opspilot /app/data
 COPY backend/ ./backend/
 COPY --from=frontend /build/dist ./frontend/dist
 # Run without root privileges. The data directory above is writable for SQLite.

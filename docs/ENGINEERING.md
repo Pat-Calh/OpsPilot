@@ -36,4 +36,4 @@ Open http://127.0.0.1:8001. Use a new database for each run. Check widths 320, 3
 
 Branch from main, keep commits focused and run the README tests and build. Review the diff for data exposure, failure cases and documentation changes. In the pull request include test evidence, limitations and a rollback plan. Record significant tradeoffs in a new ADR. Review CI before merging.
 
-The hosted jobs test Python and TypeScript independently before a non-root container smoke test. The HTTP probes check reachability only. Keep browser verification separate. Follow up on the Starlette TestClient warning about httpx and consider locking transitive Python dependencies. Add contention and forced audit-write failure tests before relying on concurrent writers.
+The hosted jobs test Python and TypeScript independently before a non-root container smoke test. The HTTP probes check reachability only. Keep browser verification separate. The [Python dependency guide](PYTHON-DEPENDENCIES.md) explains the TestClient migration and reproducible installation. Incident tests cover contention and forced audit-write failure.

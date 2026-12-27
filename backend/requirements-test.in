@@ -1,0 +1,2 @@
+# Starlette TestClient uses this transport automatically.
+httpx2==2.18.2
