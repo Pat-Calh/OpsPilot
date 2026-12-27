@@ -10,6 +10,10 @@ Start with [backend/main.py](../backend/main.py). You can follow the demo from a
 4. Follow **`with connect(db, write=True)`** into [storage.py](../backend/storage.py). SQLite reserves the write lock before reading the incident. The status update and audit entry succeed together. If a second tab tries to acknowledge the same incident, it gets HTTP 409 because the status has already changed.
 5. Return to **`transition()`** in React. The `finally` block reloads the dashboard even after a conflict. Check the Audit log tab. Resolving the demo incident leaves the simulated database host degraded because its readings are fixed.
 
+### Try a failure without a VM
+
+[Simulator.tsx](../frontend/src/Simulator.tsx) sends the selected host, failure and duration to the synthetic API. In [simulator.py](../backend/simulator.py), follow `start` to see the incident and its audit event saved together. Then follow `snapshot` to see the charts built from a copy of the host inventory. Recovery ends the simulated failure. The incident still needs an operator to confirm resolution.
+
 ## 2. Follow one sample in the isolated lab
 
 The demo uses port 8000. The lab uses port 8010 and a separate database. Both serve the same React build. The response's `mode` field tells React which screen to show. Use generated fixtures on a workstation. Reserve the collector for the approved disposable Linux VM.

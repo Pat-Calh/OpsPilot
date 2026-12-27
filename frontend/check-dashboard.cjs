@@ -82,10 +82,7 @@ const { chromium } = require('playwright'),
           await visible('40%');
           await visible('10%');
         }
-        assert.equal(
-          await page.locator('svg').count(),
-          k === 'synthetic' ? 0 : 3,
-        );
+        assert.equal(await page.locator('svg').count(), 3);
         if (['stale', 'offline', 'recovered'].includes(k))
           assert.equal(
             await page.locator('.primary').isEnabled(),

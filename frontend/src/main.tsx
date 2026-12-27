@@ -1,3 +1,4 @@
+import { Simulator } from './Simulator';
 import { Access, Users, api } from './Access';
 import type { User } from './model';
 import { Live, Investigation } from './Live';
@@ -66,9 +67,12 @@ function App({ user }: { user: User }) {
     return () => pending.current?.abort();
   }, []);
   useEffect(() => {
-    // Poll the lab and retry the initial load. Pause during incident updates and leave the demo manual.
-    if (data?.mode === 'synthetic' || busy) return;
-    const timer = setInterval(() => void load(), 15000);
+    // Check for new exercises on other tabs and keep chart timestamps current.
+    if (busy) return;
+    const timer = setInterval(
+      () => void load(),
+      data?.mode === 'synthetic' ? 5000 : 15000,
+    );
     return () => clearInterval(timer);
   }, [data?.mode, busy]);
   // Reload even on conflict because another operator may have acted first.
@@ -88,6 +92,19 @@ function App({ user }: { user: User }) {
       if (!r.ok) throw new Error((await r.json()).detail || 'Update failed');
     } catch (e) {
       setError(String(e));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  }
+  async function simulate(path: string, body?: object) {
+    pending.current?.abort();
+    setBusy(true);
+    setError('');
+    try {
+      await api(path, 'POST', body);
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       await load();
       setBusy(false);
@@ -115,6 +132,19 @@ function App({ user }: { user: User }) {
           incident={i}
           unavailable={offline || lab?.freshness !== 'fresh'}
         />
+      ) : 'kind' in i && i.kind ? (
+        <div className="runbook">
+          <div className="eyebrow">
+            SIMULATED · {i.recovered ? 'RECOVERED' : 'FAILURE ACTIVE'}
+          </div>
+          <p>{i.guidance}</p>
+          <small>
+            {i.recovered
+              ? 'Baseline restored at ' +
+                new Date(i.recovered).toLocaleTimeString()
+              : 'Resolution unlocks after recovery.'}
+          </small>
+        </div>
       ) : (
         data.mode === 'synthetic' && (
           <div className="runbook">
@@ -136,6 +166,10 @@ function App({ user }: { user: User }) {
           disabled={
             busy ||
             offline ||
+            ('kind' in i &&
+              !!i.kind &&
+              !i.recovered &&
+              i.status === 'acknowledged') ||
             ('can_resolve' in i &&
               i.status === 'acknowledged' &&
               !i.can_resolve)
@@ -220,7 +254,7 @@ function App({ user }: { user: User }) {
           <div role="alert" className="error">
             Offline · {data ? 'Showing the last successful snapshot. ' : ''}
             {data?.mode === 'synthetic'
-              ? 'Refresh to retry.'
+              ? 'Retrying every 5 seconds.'
               : 'Retrying every 15 seconds.'}
           </div>
         )}
@@ -276,6 +310,12 @@ function App({ user }: { user: User }) {
                         </div>
                       ))}
                     </section>
+                    <Simulator
+                      data={data}
+                      admin={admin}
+                      disabled={busy || offline}
+                      run={simulate}
+                    />
                     <section className="panel">
                       <div className="sectionhead">
                         <h2>Infrastructure health</h2>
@@ -289,6 +329,7 @@ function App({ user }: { user: User }) {
                               <th>Status</th>
                               <th>CPU</th>
                               <th>Memory</th>
+                              <th>Disk</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -308,20 +349,24 @@ function App({ user }: { user: User }) {
                                     {h.status}
                                   </span>
                                 </td>
-                                {[h.cpu, h.memory].map((v, n) => (
-                                  <td key={n}>
-                                    <div className="meter">
-                                      <div
-                                        style={{
-                                          width: v + '%',
-                                          background:
-                                            v > 80 ? '#f1a85c' : '#50c8ad',
-                                        }}
-                                      />
-                                    </div>
-                                    <small>{v}%</small>
-                                  </td>
-                                ))}
+                                {[h.cpu, h.memory, h.disk].map((v, n) =>
+                                  v == null ? (
+                                    <td key={n}>N/A</td>
+                                  ) : (
+                                    <td key={n}>
+                                      <div className="meter">
+                                        <div
+                                          style={{
+                                            width: v + '%',
+                                            background:
+                                              v > 80 ? '#f1a85c' : '#50c8ad',
+                                          }}
+                                        />
+                                      </div>
+                                      <small>{v}%</small>
+                                    </td>
+                                  ),
+                                )}
                               </tr>
                             ))}
                           </tbody>
