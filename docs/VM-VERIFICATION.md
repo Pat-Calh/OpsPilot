@@ -11,7 +11,73 @@ This is a plan for [issue #9](https://github.com/Pat-Calh/OpsPilot/issues/9). No
 - [ ] Use an unprivileged guest account and a new private directory outside the checkout. Generate a fresh random token inside the guest. Use a regular file with mode 0600 owned by the process user. Never display the token or pass it as a command argument.
 - [ ] Confirm the alias is disposable, the lab database path is new, and the synthetic database is separate. Review teardown below before opting in.
 
+## Stage the guest while online
+
+Use a fresh checkout in a subdirectory such as `~/OpsPilot`. Use a guest with
+a local browser and two terminal windows. A minimal Ubuntu Server installation
+needs a graphical environment and browser for the dashboard exercise. Prepare
+Python 3.12 with venv, Node 22 with npm, Go 1.23 or newer, Git and curl.
+In Bash at the repository root, check the commit against the reviewed revision.
+
+```bash
+git status --short
+git rev-parse HEAD
+bash scripts/stage-vm.sh --plan
+```
+
+Expect a clean tree. The plan prints commands without executing them.
+In the disposable guest only, run `bash scripts/stage-vm.sh --stage`.
+This installs dependencies, builds React, tests generated inputs and
+builds the Linux binary in `.venv/bin`. If a step fails, stop and inspect
+the first error. Retry from a fresh checkout. The script never starts
+the agent. Finish the isolation checklist and take the clean snapshot now.
+
 ## Exercise after approval
+
+**Terminal A** — From the guest checkout, create a new private directory.
+If it already exists, stop and check the snapshot. The command chain stops
+on error. The token goes directly into a new file and stays out of shell history.
+
+```bash
+source scripts/vm-env.sh &&
+mkdir -m 700 "$HOME/.opspilot-lab" &&
+.venv/bin/python - <<'PY'
+import os
+import secrets
+from pathlib import Path
+
+with Path(os.environ["OPSPILOT_SECRET_FILE"]).open("x") as token:
+    token.write(secrets.token_urlsafe(32))
+PY
+```
+
+Check the token mode is 600 and the owner is your guest user. Then start
+FastAPI in the foreground. It initializes the separate lab database.
+
+```bash
+stat -c '%a %U' "$OPSPILOT_SECRET_FILE"
+.venv/bin/python -m backend.telemetry
+```
+
+**Terminal B** — From the same checkout, load the same paths and check
+that health returns `"status":"ok"` and `"mode":"lab"` before continuing.
+
+```bash
+source scripts/vm-env.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8010/api/health
+```
+
+Run `.venv/bin/python -m backend.auth --lab` once and choose a disposable
+login. Sign in inside the guest and record the empty dashboard first.
+Only after approval, start the Go agent in terminal B with the following
+one-command opt-in. The settings file alone never opts in.
+
+```bash
+OPSPILOT_COLLECTOR_LAB=1 .venv/bin/opspilot-agent
+```
+
+Use Ctrl+C in B to simulate an agent outage. Leave A running. Repeat the
+agent command in B for the restart check. Record results below.
 
 Run the API and one collector as separate processes inside the guest. Follow the [lab setup](../README.md#live-telemetry-dashboard) and [Go enrollment instructions](../agent-go/README.md#isolated-linux-vm-only). Keep the browser in the guest on http://127.0.0.1:8010/. The Windows preview on port 8001 cannot validate this exercise.
 

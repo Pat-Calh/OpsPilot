@@ -89,6 +89,8 @@ The third v0.2 increment adds the deterministic [CPU incident engine](docs/INCID
 
 ## Live telemetry dashboard
 
+For the disposable Linux guest, follow the [VM staging and verification guide](docs/VM-VERIFICATION.md). It covers offline isolation, enrollment, the first lab administrator and rollback.
+
 Open http://127.0.0.1:8010/ inside the configured lab VM. Use the built UI on the same origin as the API. The Vite proxy targets synthetic mode. The browser never needs the collector token.
 
 The lab polls `GET /api/dashboard` every 15 seconds. One SQLite read transaction returns the incident snapshot plus `as_of`, `window_start` and the last 15 minutes of ordered CPU, memory and disk percentages. This keeps chart data consistent with the incident decision and avoids streaming infrastructure for a single host. The wire format for collectors is unchanged.
