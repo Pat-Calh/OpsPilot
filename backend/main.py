@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
-from . import auth
+from . import auth, simulator
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from .storage import connect, migrate
@@ -41,6 +41,7 @@ def create_app(db_path=None):
             c.execute("CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, title TEXT, host TEXT, severity TEXT, status TEXT, created_at TEXT)")
             c.execute("CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER, action TEXT, created_at TEXT)")
             auth.initialize(c)
+            simulator.initialize(c)
             # The fixed ID keeps a restart from reopening an incident you already resolved.
             c.execute("INSERT OR IGNORE INTO incidents VALUES (1, ?, ?, ?, ?, ?)", ("Database connection pressure", "db-server-01", "high", "open", now()))
 
@@ -53,6 +54,7 @@ def create_app(db_path=None):
     app = FastAPI(title="OpsPilot Lab API", version="0.1.0", lifespan=lifespan)
 
     auth.install(app, db, "synthetic")
+    simulator.install(app, db, HOSTS, now)
 
     # This checks that the API is running. Host health appears separately on the dashboard.
     @app.get("/api/health")
@@ -62,12 +64,13 @@ def create_app(db_path=None):
     # React gets host data, incident history and guidance in one response.
     @app.get("/api/dashboard")
     def dashboard(request: Request):
-        with connect(db) as c:
-            c.execute("BEGIN")
+        with connect(db, write=True) as c:
             user = auth.require(c, request)
-            incidents = [dict(row) for row in c.execute("SELECT * FROM incidents ORDER BY id")]
+            stamp = now()
+            simulator.expire(c, stamp)
+            hosts, incidents, chart = simulator.snapshot(c, HOSTS, stamp)
             audit = [dict(row) for row in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 30")] if user["role"] == "admin" else []
-        return {"mode": "synthetic", "hosts": HOSTS, "incidents": incidents, "audit": audit, "runbook": RUNBOOK}
+        return {"mode": "synthetic", "hosts": hosts, "chart": chart, "incidents": incidents, "audit": audit, "runbook": RUNBOOK}
 
     # FastAPI uses this model to reject unknown actions before calling transition().
     class Transition(BaseModel):
@@ -77,6 +80,12 @@ def create_app(db_path=None):
     def transition(incident_id: int, body: Transition, request: Request):
         with connect(db, write=True) as c:
             user = auth.require(c, request, ("operator", "admin"))
+            stamp = now()
+            simulator.expire(c, stamp)
+            if body.action == "resolve" and c.execute(
+                    "SELECT 1 FROM simulations WHERE incident_id=? AND recovered IS NULL",
+                    (incident_id,)).fetchone():
+                raise HTTPException(409, "Wait for recovery before resolving")
             # Read inside the write transaction so two clicks cannot both advance the same state.
             row = c.execute("SELECT * FROM incidents WHERE id=?", (incident_id,)).fetchone()
             if row is None:

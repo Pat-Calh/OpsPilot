@@ -26,6 +26,21 @@ const assert = require('node:assert/strict');
     await p.goto('http://127.0.0.1:' + process.argv[2]);
     await width(320);
     await login('fixture');
+    await button('Start simulation').waitFor();
+    for (const n of [320, 390, 721, 768, 1440]) await width(n);
+    await p.selectOption('select[name=kind]', 'disk');
+    await button('Start simulation').click();
+    await button('Recover now').waitFor();
+    await width(320);
+    const incident = p
+      .locator('.incident')
+      .filter({ hasText: 'Disk pressure' });
+    await incident.locator('button').click();
+    await incident.getByText('Mark incident resolved').waitFor();
+    assert(await incident.locator('button').isDisabled());
+    await button('Recover now').click();
+    await incident.locator('button:enabled').click();
+    await incident.getByText('resolved', { exact: true }).waitFor();
     await p.locator('.nav').filter({ hasText: 'Users' }).click();
     await p.locator('input[name=username]').fill('reader');
     await p.locator('input[name=password]').fill('fixture only password');
@@ -38,6 +53,7 @@ const assert = require('node:assert/strict');
       .getByText('Database connection pressure', { exact: true })
       .waitFor();
     assert.equal(await p.locator('.nav').count(), 2);
+    assert.equal(await button('Start simulation').count(), 0);
     assert.equal(await button('Acknowledge incident').count(), 0);
     await button('Sign out').click();
     await login('fixture');
@@ -52,6 +68,7 @@ const assert = require('node:assert/strict');
     await login('fixture');
     await p.locator('.nav').filter({ hasText: 'Audit log' }).click();
     await p.getByRole('cell', { name: 'reader' }).waitFor();
+    await p.getByRole('cell', { name: 'simulation_started' }).waitFor();
     console.log(
       'Login, role navigation, user creation, promotion, acknowledgment, audit attribution and logout passed',
     );

@@ -1,13 +1,14 @@
-﻿import {
+import {
   series,
   type Lab,
+  type ChartData,
   type LabIncident,
   type Evidence,
   type Metric,
 } from './model';
 
 // Map API fields to chart labels and colors.
-const metrics = [
+export const metrics = [
   ['cpu_pct', 'CPU', '#69dfc1'],
   ['memory_pct', 'Memory', '#88baff'],
   ['disk_pct', 'Disk', '#c2a3ff'],
@@ -17,13 +18,13 @@ const time = (stamp: string) => stamp.slice(11, 19);
 const timestamp = (stamp: string) =>
   stamp.slice(0, 10) + ' ' + time(stamp) + ' UTC';
 
-function Chart({
+export function Chart({
   data,
   metric,
   label,
   color,
 }: {
-  data: Lab;
+  data: ChartData;
   metric: Metric;
   label: string;
   color: string;
@@ -44,7 +45,7 @@ function Chart({
           viewBox="0 -5 300 110"
           preserveAspectRatio="none"
           role="img"
-          aria-label={label + ' usage over 15 minutes, 0 to 100 percent'}
+          aria-label={label + ' usage, 0 to 100 percent'}
         >
           {[0, 25, 50, 75, 100].map((y) => (
             <path key={y} d={'M0 ' + y + ' H300'} stroke="#324354" />

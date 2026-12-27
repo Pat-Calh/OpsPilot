@@ -16,6 +16,7 @@ Use 3–32 lowercase letters, digits, underscores or hyphens, starting with a le
 | Dashboard, charts and incident evidence | Yes | Yes | Yes |
 | Acknowledge and resolve | No | Yes | Yes |
 | Audit log | No | No | Yes |
+| Start or recover synthetic failures | No | No | Yes |
 | Create accounts, change roles, disable or enable users | No | No | Yes |
 
 Changing an account's access revokes all its sessions. Admins cannot change their own access. Disabling an account preserves its name in incident history. The audit log identifies manual incident actions, automated CPU decisions and unattributed legacy records. Account administration itself is outside this incident log.

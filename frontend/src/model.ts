@@ -3,8 +3,9 @@ export type User = { username: string; role: Role; expires: number };
 export type Host = {
   name: string;
   role: string;
-  cpu: number;
-  memory: number;
+  cpu: number | null;
+  memory: number | null;
+  disk: number | null;
   status: string;
   uptime: string;
 };
@@ -16,6 +17,14 @@ export type Incident = {
   status: 'open' | 'acknowledged' | 'resolved';
   created_at: string;
 };
+export type SimIncident = Incident & {
+  kind: string | null;
+  guidance?: string;
+  started: string;
+  deadline: string;
+  recovered: string | null;
+};
+export type ChartData = Pick<Lab, 'window_start' | 'as_of' | 'samples'>;
 export type Audit = {
   id: number;
   incident_id: number;
@@ -26,7 +35,8 @@ export type Audit = {
 export type Synthetic = {
   mode: 'synthetic';
   hosts: Host[];
-  incidents: Incident[];
+  chart: ChartData & { host: string; latest: SimIncident | null };
+  incidents: SimIncident[];
   audit: Audit[];
   runbook: { title: string; hypothesis: string; steps: string[]; mode: string };
 };

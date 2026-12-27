@@ -35,6 +35,17 @@ Operators and admins can acknowledge and resolve a seeded incident. Host health 
 
 For hot reload, run the backend with --reload and in a second terminal run npm run dev from frontend (Vite proxies API calls to port 8000).
 
+## Run a synthetic incident
+
+1. Sign in as an admin and open **Overview → Incident simulator**. Choose a host, failure and duration. Try CPU overload for 30 seconds on `api-gateway-01`.
+2. Click **Start simulation**. The demo creates an incident immediately. CPU, memory and disk pressure set the selected metric to 98%. A service outage marks the host offline and leaves gaps in all three charts.
+3. Acknowledge the incident as an operator or admin. Wait for automatic recovery or click **Recover now** as an admin. Recovery restores the original baseline, which can itself be degraded.
+4. Click **Mark incident resolved**. Admins can inspect the start, recovery and manual actions in **Audit log**. Automatic recovery is attributed to Simulator.
+
+Only one failure runs at a time. The five-minute charts reconstruct the latest exercise from stored timestamps at five-second intervals. Starting another exercise replaces the plotted scenario and preserves incident history. The server checks recovery deadlines on dashboard reads and actions, including after a restart. The dashboard refreshes every five seconds.
+
+The simulator runs entirely in the synthetic app. It never starts a collector, loads the physical CPU, fills a disk or stops a real service. The separate Linux lab still uses its own sample-driven CPU rule.
+
 ## Tests
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
