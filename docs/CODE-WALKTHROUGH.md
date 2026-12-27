@@ -42,6 +42,10 @@ Imagine these readings arriving 15 seconds apart. Try predicting each result bef
 
 **Freshness** describes the age of the last sample. **Recovery** describes what the CPU rule observed. **Resolution** records an operator decision. **Offline** means the browser could not refresh the snapshot. A server can be reachable while its collector is silent.
 
+### Trace an investigation report
+
+Open [investigate.ts](../frontend/src/investigate.ts) and follow `classify` to the runbook matching the selected incident. The function takes one incident at a time to avoid mixing a historical failure with the latest chart. [IncidentReport.tsx](../frontend/src/IncidentReport.tsx) uses the same sections for the screen and the downloaded text file. [The test cases](../frontend/src/investigate.test.ts) cover the four simulated failures, the database example, unknown cases and stale lab evidence.
+
 ## 4. Find a test before changing a rule
 
 - [Synthetic API tests](../backend/tests/test_api.py) cover the demo lifecycle and static assets.

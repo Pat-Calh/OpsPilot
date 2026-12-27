@@ -46,6 +46,14 @@ Only one failure runs at a time. The five-minute charts reconstruct the latest e
 
 The simulator runs entirely in the synthetic app. It never starts a collector, loads the physical CPU, fills a disk or stops a real service. The separate Linux lab still uses its own sample-driven CPU rule.
 
+## Investigate an incident
+
+Open **Incidents → Investigate incident** on any card, including resolved incidents. All signed-in roles can review the same evidence they already have access to. **Download report** saves a plain-text snapshot with the incident ID, host alias, status, evidence, hypothesis, diagnostic suggestions and response guidance. Review these details before sharing a file.
+
+The browser selects a local runbook using the recorded scenario or CPU rule. The seeded database example has no historical measurements. Simulations show configured timing. Lab incidents cite saved CPU observations even after chart data expires. A stale or offline snapshot cannot verify current recovery.
+
+This first investigation release uses deterministic rules. It makes no model calls, runs no commands and never modifies the incident. The suggested Linux commands are references for an approved lab. Confidence describes limits of the evidence, without assigning a numeric probability.
+
 ## Tests
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
