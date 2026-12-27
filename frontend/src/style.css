@@ -554,3 +554,7 @@ button:disabled,
     grid-template-columns: 1fr;
   }
 }
+.analysis {margin: 12px 0}
+.analysis .runbook {border-left: 3px solid #69dfc1}
+.analysis h4 {margin: 17px 0 5px}
+.finding {white-space: pre-wrap; overflow-wrap:anywhere; color:#b9cddd; margin-bottom:4px}

@@ -35,11 +35,23 @@ const assert = require('node:assert/strict');
     const incident = p
       .locator('.incident')
       .filter({ hasText: 'Disk pressure' });
-    await incident.locator('button').click();
+    await incident.getByText('Investigate incident').click();
+    await incident.getByText('Working hypothesis').waitFor();
+    await width(320);
+    const downloaded = p.waitForEvent('download');
+    await incident.getByText('Download report').click();
+    const file = await downloaded;
+    const text = require('node:fs').readFileSync(await file.path(), 'utf8');
+    assert(
+      text.includes('Disk pressure') &&
+        text.includes('df -h /') &&
+        !text.includes('fixture only password'),
+    );
+    await incident.locator('.primary').click();
     await incident.getByText('Mark incident resolved').waitFor();
-    assert(await incident.locator('button').isDisabled());
+    assert(await incident.locator('.primary').isDisabled());
     await button('Recover now').click();
-    await incident.locator('button:enabled').click();
+    await incident.locator('.primary:enabled').click();
     await incident.getByText('resolved', { exact: true }).waitFor();
     await p.locator('.nav').filter({ hasText: 'Users' }).click();
     await p.locator('input[name=username]').fill('reader');

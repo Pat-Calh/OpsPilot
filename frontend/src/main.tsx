@@ -1,3 +1,4 @@
+import { IncidentReport } from './IncidentReport';
 import { Simulator } from './Simulator';
 import { Access, Users, api } from './Access';
 import type { User } from './model';
@@ -160,6 +161,11 @@ function App({ user }: { user: User }) {
           </div>
         )
       )}
+      <IncidentReport
+        incident={i}
+        offline={offline}
+        freshness={lab?.freshness}
+      />
       {/* Lab resolution also needs approval from the server. */}
       {user.role !== 'viewer' && nextAction(i.status) && (
         <button

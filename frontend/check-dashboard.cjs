@@ -76,6 +76,9 @@ const { chromium } = require('playwright'),
         await visible(label);
         await widthCheck(width);
         if (k === 'recovered') {
+          await page.getByText('Investigate incident').click();
+          await visible('Working hypothesis');
+          await widthCheck(width);
           await visible('Trigger · CPU');
           await visible('Recovery · CPU');
           await visible('44%');
