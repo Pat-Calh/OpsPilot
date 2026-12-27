@@ -10,7 +10,7 @@ Open the pull request's **Checks** tab. Select a job and expand the first failin
 | --- | --- | --- |
 | [CI → backend](../.github/workflows/ci.yml) | Go vet, tests and build, Python compilation, backend and collector tests | The first failing test and expected versus actual result. The Go binary is compiled without starting a collector. |
 | CI → windows-install | Install the locked wheels and build the local collector in a fresh Python 3.12 environment | Look for missing Windows wheels, hash failures or a TestClient transport mismatch. This new job is separate from the existing required checks. |
-| CI → frontend | Install from the lockfile, run unit tests and build the React app | A lockfile mismatch, a failed test or a TypeScript error. |
+| CI → frontend | Install from the lockfile, run unit tests, build React and run [Chromium checks](../README.md#browser-checks) | Check the failing step and viewport. Failure screenshots expire after seven days. |
 | CI → container | After both jobs pass, build `opspilot:ci`, smoke-test HTTP and scan the same image with Trivy | Check which step failed. A failed build or smoke test means the scanner did not run. |
 | [Security → Gitleaks](../.github/workflows/security.yml) | Fetch full history and scan Git changes with matching values redacted | The rule, file and commit. Removing a line in a later commit leaves earlier history intact. |
 | Security → CodeQL | Separate jobs analyze Python, JavaScript/TypeScript, Go and Actions workflows | Review the [code scanning alerts](https://github.com/Pat-Calh/OpsPilot/security/code-scanning) even when analysis succeeds. |

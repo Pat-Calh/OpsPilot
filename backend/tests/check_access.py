@@ -13,7 +13,7 @@ from backend.tests.accounts import PASSWORD
 from backend.auth import bootstrap
 
 
-def main():
+def run_flow(profile):
     with tempfile.TemporaryDirectory() as folder, socket.socket() as listener:
         path = Path(folder) / "test.sqlite3"
         listener.bind(("127.0.0.1", 0))
@@ -28,7 +28,7 @@ def main():
             if not server.started:
                 raise RuntimeError("Fixture server failed to start")
             bootstrap(path, "fixture", PASSWORD)
-            subprocess.run(["node", "frontend/check-access.cjs", str(listener.getsockname()[1])],
+            subprocess.run(["node", "frontend/check-access.cjs", str(listener.getsockname()[1]), profile],
                            check=True, timeout=90)
         finally:
             server.should_exit = True
@@ -36,4 +36,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Each run creates the same fixture users and needs a fresh database.
+    for profile in ("desktop", "touch"):
+        run_flow(profile)

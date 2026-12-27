@@ -97,13 +97,19 @@ The host starts unknown and becomes stale after 45 seconds without a sample. Gap
 
 ### Browser checks
 
-From the repository root after building, use Node with Playwright available and Chromium installed. Set `BROWSER_CHANNEL=msedge` for installed Edge. The optional second argument below points to the Python environment with test dependencies.
+From the repository root after installing the test dependencies and building the frontend, run these PowerShell commands. Playwright comes from the frontend lockfile. The first command downloads its matching headless Chromium shell. To use installed Edge instead, replace that command with `$env:BROWSER_CHANNEL='msedge'`.
 
 ```powershell
+.\frontend\node_modules\.bin\playwright.cmd install chromium --only-shell
 node frontend/check-dashboard.cjs .venv/Scripts/python.exe
+.\.venv\Scripts\python.exe -m backend.tests.check_access
 ```
 
-The script checks both apps with TestClient, then intercepts browser requests using generated snapshots and local build assets. It covers six states at 320, 390, 721, 768 and 1440 px, polling, offline recovery and incident controls. No running service or workstation readings are needed. Set `REVIEW_DIR` to an output directory for desktop and mobile screenshots.
+The dashboard script intercepts requests using generated snapshots and local build assets. It checks six states at 320, 390, 721, 768 and 1440 px, polling, offline recovery and incident controls. Set `REVIEW_DIR` to save desktop and mobile recovery screenshots.
+
+The access script starts a loopback server with a fresh temporary SQLite database for each profile. Desktop clicks (1440 px) and emulated touch taps (390 px) exercise sign-in, simulation, investigation, report download, acknowledgement, recovery, resolution, permissions and audit history. A disabled resolve button before recovery is expected. Each run discards its database. Neither script needs an existing server or workstation readings.
+
+On failure, read the first assertion in the terminal or the GitHub Actions `frontend` job. When a page is available, look in `browser-failures/` locally or download the run's `browser-failures` artifact within seven days. The filename identifies the profile and viewport.
 
 To roll back, stop the lab, restore the prior application revision and rebuild the frontend. No database migration is required. Keep the lab database separate from the synthetic one.
 

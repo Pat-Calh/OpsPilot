@@ -5,18 +5,26 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL,
   });
+  const profile = process.argv[3];
+  const touch = profile === 'touch';
+  const viewport = { width: touch ? 390 : 1440, height: 850 };
+  let p;
   try {
-    const p = await browser.newPage();
+    p = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+    const errors = [];
+    p.on('pageerror', (error) => errors.push(error.message));
+    // A narrow viewport alone still sends mouse events.
+    const press = (target) => touch ? target.tap() : target.click();
     p.setDefaultTimeout(8000);
     const button = (name) => p.getByRole('button', { name, exact: true });
     const login = async (name) => {
       await button('Sign in').waitFor();
       await p.locator('input[name=username]').fill(name);
       await p.locator('input[name=password]').fill('fixture only password');
-      await button('Sign in').click();
+      await press(button('Sign in'));
       await button('Sign out').waitFor();
     };
-    const width = async (n) => {
+    const width = async (n = viewport.width) => {
       await p.setViewportSize({ width: n, height: 850 });
       assert.equal(
         await p.evaluate(() => document.documentElement.scrollWidth),
@@ -24,22 +32,23 @@ const assert = require('node:assert/strict');
       );
     };
     await p.goto('http://127.0.0.1:' + process.argv[2]);
-    await width(320);
+    await width();
     await login('fixture');
     await button('Start simulation').waitFor();
     for (const n of [320, 390, 721, 768, 1440]) await width(n);
+    await width();
     await p.selectOption('select[name=kind]', 'disk');
-    await button('Start simulation').click();
+    await press(button('Start simulation'));
     await button('Recover now').waitFor();
-    await width(320);
+    await width();
     const incident = p
       .locator('.incident')
       .filter({ hasText: 'Disk pressure' });
-    await incident.getByText('Investigate incident').click();
+    await press(incident.getByText('Investigate incident'));
     await incident.getByText('Working hypothesis').waitFor();
-    await width(320);
+    await width();
     const downloaded = p.waitForEvent('download');
-    await incident.getByText('Download report').click();
+    await press(incident.getByText('Download report'));
     const file = await downloaded;
     const text = require('node:fs').readFileSync(await file.path(), 'utf8');
     assert(
@@ -47,19 +56,21 @@ const assert = require('node:assert/strict');
         text.includes('df -h /') &&
         !text.includes('fixture only password'),
     );
-    await incident.locator('.primary').click();
+    await press(incident.locator('.primary'));
     await incident.getByText('Mark incident resolved').waitFor();
     assert(await incident.locator('.primary').isDisabled());
-    await button('Recover now').click();
-    await incident.locator('.primary:enabled').click();
+    await press(button('Recover now'));
+    await press(incident.locator('.primary:enabled'));
     await incident.getByText('resolved', { exact: true }).waitFor();
-    await p.locator('.nav').filter({ hasText: 'Users' }).click();
+    await width();
+    await press(p.locator('.nav').filter({ hasText: 'Users' }));
     await p.locator('input[name=username]').fill('reader');
     await p.locator('input[name=password]').fill('fixture only password');
-    await button('Create account').click();
+    await press(button('Create account'));
     await button('Disable').waitFor();
     for (const n of [320, 390, 721, 768, 1440]) await width(n);
-    await button('Sign out').click();
+    await width();
+    await press(button('Sign out'));
     await login('reader');
     await p
       .getByText('Database connection pressure', { exact: true })
@@ -67,23 +78,28 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('.nav').count(), 2);
     assert.equal(await button('Start simulation').count(), 0);
     assert.equal(await button('Acknowledge incident').count(), 0);
-    await button('Sign out').click();
+    await press(button('Sign out'));
     await login('fixture');
-    await p.locator('.nav').filter({ hasText: 'Users' }).click();
+    await press(p.locator('.nav').filter({ hasText: 'Users' }));
     await p.getByLabel('Role for reader').selectOption('operator');
     await button('Disable').click({ trial: true });
-    await button('Sign out').click();
+    await press(button('Sign out'));
     await login('reader');
-    await button('Acknowledge incident').click();
+    await press(button('Acknowledge incident'));
     await button('Mark incident resolved').waitFor();
-    await button('Sign out').click();
+    await press(button('Sign out'));
     await login('fixture');
-    await p.locator('.nav').filter({ hasText: 'Audit log' }).click();
+    await press(p.locator('.nav').filter({ hasText: 'Audit log' }));
     await p.getByRole('cell', { name: 'reader' }).waitFor();
     await p.getByRole('cell', { name: 'simulation_started' }).waitFor();
-    console.log(
+    await width();
+    assert.deepEqual(errors, []);
+    console.log(profile,
       'Login, role navigation, user creation, promotion, acknowledgment, audit attribution and logout passed',
     );
+  } catch (error) {
+    await require('./failure.cjs')(p, profile);
+    throw error;
   } finally {
     await browser.close();
   }
