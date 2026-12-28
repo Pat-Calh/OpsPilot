@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Package the Python server and browser assets. The collector runs separately.
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPSPILOT_DB=/app/data/opspilot.sqlite3
 COPY backend/requirements.txt ./backend/requirements.txt
